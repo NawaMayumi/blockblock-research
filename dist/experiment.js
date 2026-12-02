@@ -8,6 +8,8 @@
   const startCameraButton = document.querySelector('#startCameraButton');
   const stopCameraButton = document.querySelector('#stopCameraButton');
   const cameraSelect = document.querySelector('#cameraSelect');
+  const torchEnabledInput = document.querySelector('#torchEnabled');
+  const torchStatusEl = document.querySelector('#torchStatus');
 
   const strengthInput = document.querySelector('#strength');
   const minAreaInput = document.querySelector('#minArea');
@@ -195,6 +197,7 @@
       startCameraButton.disabled = true;
       stopCameraButton.disabled = false;
       populateCameraSelect();
+      enableTorchIfSupported(cameraStream);
       cameraTick();
     } catch (err) {
       fileNote.textContent = `カメラを開始できませんでした: ${err.message || err.name}`;
@@ -207,7 +210,49 @@
     video.srcObject = null;
     startCameraButton.disabled = false;
     stopCameraButton.disabled = true;
+    setTorchStatus(null);
   }
+
+  // --- Torch (flashlight) --------------------------------------------
+  // Same approach as app.js's own torch toggle: a best-effort
+  // MediaStreamTrack.applyConstraints({torch}) call. Whether this actually
+  // lights up the iPhone's flash depends on the camera path in use — a
+  // phone's own Safari page accessing its camera directly is far more
+  // likely to expose this capability than a virtual camera device (e.g.
+  // Continuity Camera on a Mac), where the `torch` constraint may simply
+  // not be exposed at all. Either way this never fails silently: the
+  // status line always says ON / OFF / not supported.
+  function setTorchStatus(state) {
+    if (state === 'on') { torchStatusEl.textContent = 'ライト ON'; }
+    else if (state === 'off') { torchStatusEl.textContent = 'ライト OFF'; }
+    else if (state === 'unsupported') { torchStatusEl.textContent = 'このカメラはライトに対応していません'; }
+    else { torchStatusEl.textContent = ''; }
+  }
+
+  async function applyTorch(stream, enabled) {
+    const track = stream && stream.getVideoTracks()[0];
+    const capabilities = track && track.getCapabilities ? track.getCapabilities() : null;
+    if (!capabilities || !capabilities.torch) {
+      setTorchStatus('unsupported');
+      return;
+    }
+    try {
+      await track.applyConstraints({ advanced: [{ torch: enabled }] });
+      setTorchStatus(enabled ? 'on' : 'off');
+    } catch (e) {
+      setTorchStatus('unsupported');
+    }
+  }
+
+  function enableTorchIfSupported(stream) {
+    if (!torchEnabledInput.checked) { setTorchStatus(null); return; }
+    applyTorch(stream, true);
+  }
+
+  torchEnabledInput.addEventListener('change', () => {
+    if (!cameraStream) return;
+    applyTorch(cameraStream, torchEnabledInput.checked);
+  });
 
   let lastCameraAnalysis = 0;
   function cameraTick(timestamp) {

@@ -9,6 +9,36 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <style>
+    /* Additive styling for the blue-cube "place N cubes" practice mode —
+       kept inline here rather than in styles.css so the existing
+       stylesheet stays untouched. */
+    #practiceCanvas { z-index: 7; display: none; }
+    #stage[data-practice="on"] #practiceCanvas { display: block; }
+    #stage[data-practice="on"] .hud-readout { display: none; }
+    #practicePanel {
+      position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 12; display: none; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px;
+      text-align: center;
+    }
+    #stage[data-practice="on"] #practicePanel { display: flex; }
+    #practiceQuestionWrap {
+      position: absolute; left: 0; right: 0; top: 64px; z-index: 12;
+      display: none; justify-content: center; padding: 0 16px; text-align: center;
+    }
+    #stage[data-practice="on"] #practiceQuestionWrap { display: flex; }
+    .practice-question {
+      margin: 0; background: rgba(17,24,20,.7); color: #fff; font-weight: 800;
+      font-size: 1.3rem; padding: 10px 18px; border-radius: 14px; backdrop-filter: blur(6px);
+    }
+    .practice-status { margin: 0; color: #fff; font-size: .9rem; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+    .practice-buttons { display: flex; gap: 10px; }
+    .practice-feedback { margin: 0; font-weight: 700; font-size: 1rem; padding: 6px 14px; border-radius: 10px; }
+    .practice-feedback.is-correct { background: rgba(0,226,120,.9); color: #06281b; }
+    .practice-feedback.is-wrong { background: rgba(255,176,32,.92); color: #3a2400; }
+    .practice-feedback.hidden { display: none; }
+    #practiceDoneButton.hidden, #practiceNextButton.hidden { display: none; }
+  </style>
 </head>
 <body>
   <div id="rotateHint" class="rotate-hint" aria-hidden="true">
@@ -57,6 +87,7 @@
     <div class="canvas-wrap" id="dropZone">
       <canvas id="canvas" aria-label="Detection result"></canvas>
       <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+      <canvas id="practiceCanvas" aria-label="Blue cube practice detection" aria-hidden="true" style="pointer-events:none;"></canvas>
       <video id="video" playsinline muted class="hidden"></video>
       <div id="loading" class="loading hidden">Getting ready…</div>
       <div id="cameraMessage" class="camera-message hidden"></div>
@@ -71,6 +102,7 @@
         <button id="opMultiplyButton" type="button" class="mode-chip is-active" role="tab" aria-selected="true" title="Multiplication">×</button>
         <button id="opAddButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Addition">+</button>
         <button id="opSubtractButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Subtraction">−</button>
+        <button id="opPracticeButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Practice: place N blue cubes">🔢</button>
       </div>
       <div id="scoreHud" class="score-hud hidden"><span aria-hidden="true">💎</span><span id="scoreValue">0</span></div>
       <button id="settingsButton" type="button" class="icon-button" aria-label="Settings">⚙️</button>
@@ -110,6 +142,18 @@
       <div id="startOverlay" class="start-overlay">
         <p class="start-copy">Show your blocks and number block to the camera</p>
         <button id="startCameraButton" type="button" class="shutter-button">📷 Start camera</button>
+      </div>
+    </div>
+
+    <div id="practiceQuestionWrap" aria-hidden="true">
+      <p id="practiceQuestion" class="practice-question"></p>
+    </div>
+    <div id="practicePanel" aria-hidden="true">
+      <p id="practiceStatus" class="practice-status"></p>
+      <p id="practiceFeedback" class="practice-feedback hidden"></p>
+      <div class="practice-buttons">
+        <button id="practiceDoneButton" type="button" class="shutter-button" disabled>できた</button>
+        <button id="practiceNextButton" type="button" class="secondary hidden">次へ</button>
       </div>
     </div>
   </div>
@@ -192,6 +236,46 @@
       </label>
     </section>
 
+    <section class="controls">
+      <div class="section-title"><h2>青いキューブ検知（開発者向け・練習モード）</h2></div>
+      <p class="drawer-note">既存の赤ブロック検知・数字ブロックのこたえ入力・掛け算/足し算/引き算には影響しません。🔢タブの「個数を置く」練習モード専用の設定です。</p>
+      <label>
+        <span>青感度 <output id="blueStrengthOutput">25</output></span>
+        <input id="blueStrength" type="range" min="0" max="45" value="25" />
+      </label>
+      <label>
+        <span>最小サイズ <output id="blueMinAreaOutput">0.020%</output></span>
+        <input id="blueMinArea" type="range" min="5" max="100" value="20" />
+      </label>
+      <label>
+        <span>ブリッジ強度 <output id="blueBridgeOutput">2</output></span>
+        <input id="blueBridge" type="range" min="0" max="5" value="2" />
+      </label>
+      <button id="blueCalibrateButton" type="button" class="secondary drawer-full-button">📏 1個だけ置いてキャリブレーション</button>
+      <p id="blueCalibrateOutput" class="drawer-note">未登録（登録しなくても1個ずつ離した配置なら検知できます）</p>
+      <label>
+        <span>安定化時間(ms) <output id="blueStabilizeOutput">1000</output></span>
+        <input id="blueStabilizeMs" type="range" min="500" max="2000" step="100" value="1000" />
+      </label>
+      <label>
+        <span>検知エリア</span>
+        <select id="blueRegionSelect">
+          <option value="full">盤面全体</option>
+          <option value="center">中央エリアのみ</option>
+        </select>
+      </label>
+      <label class="switch-row">
+        <span>マスクを表示（デバッグ）</span>
+        <input id="blueDebugOverlay" type="checkbox" />
+      </label>
+      <p class="drawer-note">処理速度: <span id="blueSpeedOutput">–</span></p>
+      <div class="drawer-button-row">
+        <button id="blueExportJsonButton" type="button" class="secondary">ログを書き出す(JSON)</button>
+        <button id="blueExportCsvButton" type="button" class="secondary">ログを書き出す(CSV)</button>
+      </div>
+      <p class="drawer-note">既知の制約: 立体的な積み重ねや、傾いたキューブの複数面は分割保証の対象外です。盤面領域はドラッグ編集ではなく「全体/中央のみ」の簡易切替です。</p>
+    </section>
+
     <section class="legend">
       <h2>Legend</h2>
       <p><i class="box good"></i> Detected red block</p>
@@ -208,5 +292,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="./digit-model.js"></script>
   <script src="./app.js"></script>
+  <script src="./blue-detect.js"></script>
+  <script src="./cube-stabilizer.js"></script>
+  <script src="./cube-logger.js"></script>
+  <script src="./practice.js"></script>
 </body>
 </html>

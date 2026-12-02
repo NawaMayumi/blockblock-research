@@ -254,6 +254,11 @@
       <button id="blueCalibrateButton" type="button" class="secondary drawer-full-button">📏 1個だけ置いてキャリブレーション</button>
       <p id="blueCalibrateOutput" class="drawer-note">未登録（登録しなくても1個ずつ離した配置なら検知できます）</p>
       <label>
+        <span>正方形とみなす許容度 <output id="blueSquareToleranceOutput">1.35</output></span>
+        <input id="blueSquareTolerance" type="range" min="110" max="200" step="5" value="135" />
+      </label>
+      <p class="drawer-note">キューブは真上から見るとほぼ正方形になります。これより細長い塊は、キューブ1個ではなく複数個が接触していると判断します。</p>
+      <label>
         <span>安定化時間(ms) <output id="blueStabilizeOutput">1000</output></span>
         <input id="blueStabilizeMs" type="range" min="500" max="2000" step="100" value="1000" />
       </label>

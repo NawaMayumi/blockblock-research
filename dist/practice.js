@@ -34,6 +34,8 @@
   const blueBridgeOutput = document.querySelector('#blueBridgeOutput');
   const blueCalibrateButton = document.querySelector('#blueCalibrateButton');
   const blueCalibrateOutput = document.querySelector('#blueCalibrateOutput');
+  const blueSquareToleranceInput = document.querySelector('#blueSquareTolerance');
+  const blueSquareToleranceOutput = document.querySelector('#blueSquareToleranceOutput');
   const blueStabilizeMsInput = document.querySelector('#blueStabilizeMs');
   const blueStabilizeOutput = document.querySelector('#blueStabilizeOutput');
   const blueRegionSelect = document.querySelector('#blueRegionSelect');
@@ -65,8 +67,9 @@
     blueMinAreaOutput.value = `${(Number(blueMinAreaInput.value) / 1000).toFixed(3)}%`;
     blueBridgeOutput.value = blueBridgeInput.value;
     blueStabilizeOutput.value = blueStabilizeMsInput.value;
+    blueSquareToleranceOutput.value = (Number(blueSquareToleranceInput.value) / 100).toFixed(2);
   }
-  [blueStrengthInput, blueMinAreaInput, blueBridgeInput].forEach(el => el.addEventListener('input', updateDevLabels));
+  [blueStrengthInput, blueMinAreaInput, blueBridgeInput, blueSquareToleranceInput].forEach(el => el.addEventListener('input', updateDevLabels));
   updateDevLabels();
 
   blueStabilizeMsInput.addEventListener('change', () => {
@@ -99,7 +102,8 @@
       strength: Number(blueStrengthInput.value),
       minAreaFraction: Number(blueMinAreaInput.value) / 100000,
       bridgeRadius: Number(blueBridgeInput.value),
-      unitArea
+      unitArea,
+      squareAspectTolerance: Number(blueSquareToleranceInput.value) / 100
     };
   }
 

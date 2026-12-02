@@ -31,14 +31,27 @@ function calibrateUnitArea(blobs) {
   return Math.max(...blobs.map(b => b.matched));
 }
 
+// A lone cube, viewed from (nominally) straight overhead, projects as
+// roughly a square — not a long-and-thin rectangle. Two cubes touching
+// side by side, on the other hand, project as a shape roughly twice as
+// wide as it is tall (or vice versa). So a blob's own bounding-box aspect
+// ratio is a second, independent-of-calibration clue that it is NOT a
+// single cube: useful especially before calibration has been done (or if
+// it's off), where the area-based estimate alone can't tell "one cube" from
+// "two touching cubes" at all.
+function longShortRatio(blob) {
+  return Math.max(blob.w, blob.h) / Math.max(1, Math.min(blob.w, blob.h));
+}
+
 // Decides, for one connected blob of blue pixels, how many cubes it
 // represents:
-//  - If we have no calibration yet, or the blob's size is within ~1.5x a
-//    single cube's registered size, treat it as exactly one cube (this is
-//    also the only behavior available before calibration — see README/dev
-//    panel: calibration is optional but improves touching-cube handling).
-//  - If it's bigger than that, it's touching/merged cubes. Two independent
-//    splitting signals are tried, in order:
+//  - If the blob's shape is roughly square (within `squareAspectTolerance`,
+//    allowing for some camera-angle/lens distortion) AND (we have no
+//    calibration yet, or the blob's size is within ~1.5x a single cube's
+//    registered size), treat it as exactly one cube.
+//  - Otherwise — either the shape is clearly not square, or the area says
+//    it's too big to be one cube — it's touching/merged cubes. Two
+//    independent splitting signals are tried, in order:
 //      1. detectTouchingGrid (app.js's / detect-core.js's shadow-density
 //         peak detector, reused as-is).
 //      2. detectTouchingGridByEdges (edge-detect.js) — a matrix/convolution
@@ -47,13 +60,16 @@ function calibrateUnitArea(blobs) {
 //         sharper than the raw density dip, so this catches real seams the
 //         density method misses, without weakening the rule below.
 //    A split is only ever accepted when its box count roughly matches the
-//    area-based estimate too — agreement between signals, never a single
-//    area division alone, is what's allowed to become a confirmed count.
-//    Otherwise the blob is reported as indeterminate and must NOT be
-//    guessed at.
-function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag) {
+//    area-based estimate too (or, without calibration, at least produces a
+//    plausible small count) — agreement between signals, never a single
+//    area division or shape guess alone, is what's allowed to become a
+//    confirmed count. Otherwise the blob is reported as indeterminate and
+//    must NOT be guessed at — including never just accepting an
+//    obviously-rectangular blob as "one (stretched) cube".
+function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspectTolerance) {
   const expectedCount = unitArea ? blob.matched / unitArea : 1;
-  if (!unitArea || expectedCount <= 1.5) {
+  const looksSquare = longShortRatio(blob) <= squareAspectTolerance;
+  if (looksSquare && (!unitArea || expectedCount <= 1.5)) {
     return { boxes: [blob], indeterminate: false, method: 'single' };
   }
   const region = { x0: blob.x, y0: blob.y, x1: blob.x + blob.w, y1: blob.y + blob.h };
@@ -79,7 +95,10 @@ function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag) {
 //     outside the board never get counted.
 // Returns { status: 'none' | 'counted' | 'indeterminate', count, boxes, reason }
 function detectBlueCubes(imageData, width, height, opts) {
-  const { strength, minAreaFraction, bridgeRadius, unitArea, region, useEdgeSplit = true } = opts;
+  const {
+    strength, minAreaFraction, bridgeRadius, unitArea, region, useEdgeSplit = true,
+    squareAspectTolerance = 1.35
+  } = opts;
   const mask = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
     if (region) {
@@ -107,7 +126,7 @@ function detectBlueCubes(imageData, width, height, opts) {
   const methods = [];
   let reason = null;
   for (const blob of blobs) {
-    const resolved = resolveBlob(mask, width, height, blob, unitArea, getEdgeMag);
+    const resolved = resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspectTolerance);
     if (resolved.indeterminate) {
       reason = '青いキューブが接触していて個数を確定できません。少し離してみてください。';
     }

@@ -37,24 +37,37 @@ function calibrateUnitArea(blobs) {
 //    single cube's registered size, treat it as exactly one cube (this is
 //    also the only behavior available before calibration — see README/dev
 //    panel: calibration is optional but improves touching-cube handling).
-//  - If it's bigger than that, it's touching/merged cubes. We only accept
-//    a split when detectTouchingGrid (the existing shadow-seam peak
-//    detector, reused as-is) finds a grid-shaped split AND that split's
-//    box count roughly matches the area-based estimate — agreement between
-//    two independent signals, not a single area division, is what's
-//    allowed to become a confirmed count. Otherwise this blob is reported
-//    as indeterminate and must NOT be guessed at.
-function resolveBlob(mask, width, height, blob, unitArea) {
+//  - If it's bigger than that, it's touching/merged cubes. Two independent
+//    splitting signals are tried, in order:
+//      1. detectTouchingGrid (app.js's / detect-core.js's shadow-density
+//         peak detector, reused as-is).
+//      2. detectTouchingGridByEdges (edge-detect.js) — a matrix/convolution
+//         (Sobel) edge-magnitude version of the same idea, tried only if
+//         (1) didn't confirm. The color-change signal at a seam is often
+//         sharper than the raw density dip, so this catches real seams the
+//         density method misses, without weakening the rule below.
+//    A split is only ever accepted when its box count roughly matches the
+//    area-based estimate too — agreement between signals, never a single
+//    area division alone, is what's allowed to become a confirmed count.
+//    Otherwise the blob is reported as indeterminate and must NOT be
+//    guessed at.
+function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag) {
   const expectedCount = unitArea ? blob.matched / unitArea : 1;
   if (!unitArea || expectedCount <= 1.5) {
-    return { boxes: [blob], indeterminate: false };
+    return { boxes: [blob], indeterminate: false, method: 'single' };
   }
   const region = { x0: blob.x, y0: blob.y, x1: blob.x + blob.w, y1: blob.y + blob.h };
-  const resolved = detectTouchingGrid(mask, width, height, region);
-  if (resolved && resolved.boxes.length >= 2 && Math.abs(resolved.boxes.length - expectedCount) <= 1) {
-    return { boxes: resolved.boxes, indeterminate: false };
+  const byDensity = detectTouchingGrid(mask, width, height, region);
+  if (byDensity && byDensity.boxes.length >= 2 && Math.abs(byDensity.boxes.length - expectedCount) <= 1) {
+    return { boxes: byDensity.boxes, indeterminate: false, method: 'density' };
   }
-  return { boxes: [blob], indeterminate: true };
+  if (getEdgeMag) {
+    const byEdges = detectTouchingGridByEdges(getEdgeMag(), mask, width, height, region);
+    if (byEdges && byEdges.boxes.length >= 2 && Math.abs(byEdges.boxes.length - expectedCount) <= 1) {
+      return { boxes: byEdges.boxes, indeterminate: false, method: 'edge' };
+    }
+  }
+  return { boxes: [blob], indeterminate: true, method: 'none' };
 }
 
 // Main entry point for one analysis frame.
@@ -66,7 +79,7 @@ function resolveBlob(mask, width, height, blob, unitArea) {
 //     outside the board never get counted.
 // Returns { status: 'none' | 'counted' | 'indeterminate', count, boxes, reason }
 function detectBlueCubes(imageData, width, height, opts) {
-  const { strength, minAreaFraction, bridgeRadius, unitArea, region } = opts;
+  const { strength, minAreaFraction, bridgeRadius, unitArea, region, useEdgeSplit = true } = opts;
   const mask = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
     if (region) {
@@ -82,18 +95,28 @@ function detectBlueCubes(imageData, width, height, opts) {
     return { status: 'none', count: 0, boxes: [], reason: null };
   }
 
+  // Computed at most once per frame, only if some blob actually turns out
+  // to need the edge-based second opinion (typeof sobelEdgeMagnitude check
+  // keeps this file usable even on a page that hasn't loaded edge-detect.js).
+  let cachedEdgeMag = null;
+  const getEdgeMag = (useEdgeSplit && typeof sobelEdgeMagnitude === 'function')
+    ? () => (cachedEdgeMag || (cachedEdgeMag = sobelEdgeMagnitude(imageData, width, height)))
+    : null;
+
   const boxes = [];
+  const methods = [];
   let reason = null;
   for (const blob of blobs) {
-    const resolved = resolveBlob(mask, width, height, blob, unitArea);
+    const resolved = resolveBlob(mask, width, height, blob, unitArea, getEdgeMag);
     if (resolved.indeterminate) {
       reason = '青いキューブが接触していて個数を確定できません。少し離してみてください。';
     }
     boxes.push(...resolved.boxes);
+    methods.push({ blob, method: resolved.method, count: resolved.boxes.length });
   }
 
   if (reason) {
-    return { status: 'indeterminate', count: null, boxes, reason };
+    return { status: 'indeterminate', count: null, boxes, reason, methods };
   }
-  return { status: 'counted', count: boxes.length, boxes, reason: null };
+  return { status: 'counted', count: boxes.length, boxes, reason: null, methods };
 }

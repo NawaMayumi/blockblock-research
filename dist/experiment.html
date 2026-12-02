@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>青いキューブ検出 実験ページ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1a2420; --muted: #5b6d64; --line: #d7ded9; --paper: #f5f7f5; --accent: #1050d8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; background: var(--paper); color: var(--ink); }
+    header { padding: 16px 20px; background: #0b1511; color: #fff; }
+    header h1 { margin: 0 0 4px; font-size: 1.2rem; }
+    header p { margin: 0; font-size: .82rem; color: #b9c7bf; max-width: 70ch; }
+    .layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px; align-items: start; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .panel + .panel { margin-top: 14px; }
+    .panel h2 { margin: 0 0 10px; font-size: .95rem; }
+    label.field { display: block; margin-bottom: 12px; font-size: .82rem; }
+    label.field span { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: .85rem; margin-bottom: 10px; }
+    .canvases { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .canvas-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+    .canvas-card h3 { margin: 0 0 8px; font-size: .82rem; color: var(--muted); font-weight: 600; }
+    canvas { width: 100%; height: auto; background: #111; border-radius: 6px; display: block; }
+    #status { font-size: .95rem; font-weight: 700; margin: 0 0 6px; }
+    #status.state-confirmed { color: #0a8a4a; }
+    #status.state-indeterminate { color: #b86a00; }
+    #status.state-none { color: var(--muted); }
+    #methodsList { font-size: .78rem; color: var(--muted); margin: 0; white-space: pre-wrap; }
+    #fileNote { font-size: .78rem; color: var(--muted); margin: 6px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔬 青いキューブ検出 実験ページ</h1>
+    <p>本番アプリ(index.html)とは別に、検出アルゴリズムだけを単体で試せるページです。青マスク・エッジ強度(行列によるエッジ検出)・最終的な検出枠を並べて確認でき、スライダーで感度を調整できます。ここでの変更は本番アプリの設定には影響しません。</p>
+  </header>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <h2>入力</h2>
+        <div class="row">
+          <label class="upload-button" for="imageInput" style="flex:1">
+            <button type="button" onclick="document.querySelector('#imageInput').click()">🖼️ 画像を選択</button>
+          </label>
+          <input id="imageInput" type="file" accept="image/*" style="display:none" />
+        </div>
+        <p id="fileNote">画像未選択</p>
+        <div class="row" style="margin-top:8px">
+          <button id="startCameraButton" class="primary">📷 カメラ開始</button>
+          <button id="stopCameraButton" disabled>⏹ カメラ停止</button>
+        </div>
+        <label class="field" style="margin-top:10px">
+          <span>カメラ選択</span>
+          <select id="cameraSelect" style="width:100%"></select>
+        </label>
+      </div>
+
+      <div class="panel">
+        <h2>検知パラメータ</h2>
+        <label class="field">
+          <span>青感度 <output id="strengthOutput">25</output></span>
+          <input id="strength" type="range" min="0" max="45" value="25" />
+        </label>
+        <label class="field">
+          <span>最小サイズ <output id="minAreaOutput">0.020%</output></span>
+          <input id="minArea" type="range" min="5" max="100" value="20" />
+        </label>
+        <label class="field">
+          <span>ブリッジ強度 <output id="bridgeOutput">2</output></span>
+          <input id="bridge" type="range" min="0" max="5" value="2" />
+        </label>
+        <div class="switch-row">
+          <span>行列エッジ検出による分割を使う</span>
+          <input id="useEdgeSplit" type="checkbox" checked />
+        </div>
+        <button id="calibrateButton" style="width:100%">📏 1個だけ映してキャリブレーション</button>
+        <p id="calibrateOutput" style="font-size:.78rem;color:var(--muted);margin:8px 0 0;">未登録</p>
+      </div>
+
+      <div class="panel">
+        <h2>結果</h2>
+        <p id="status" class="state-none">—</p>
+        <pre id="methodsList"></pre>
+      </div>
+    </div>
+
+    <div class="canvases">
+      <div class="canvas-card">
+        <h3>元画像 + 検出枠</h3>
+        <canvas id="sourceCanvas"></canvas>
+      </div>
+      <div class="canvas-card">
+        <h3>青マスク（色判定）</h3>
+        <canvas id="maskCanvas"></canvas>
+      </div>
+      <div class="canvas-card">
+        <h3>エッジ強度（行列・Sobelフィルタ）</h3>
+        <canvas id="edgeCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="./detect-core.js"></script>
+  <script src="./edge-detect.js"></script>
+  <script src="./blue-detect.js"></script>
+  <script src="./experiment.js"></script>
+</body>
+</html>

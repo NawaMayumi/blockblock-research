@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="A prototype that uses the camera to read a multiplication built from blocks and check a number-block answer" />
+  <meta name="description" content="カメラでブロックの掛け算配置と数字ブロックのこたえを読み取るプロトタイプ" />
   <title>BlockBlock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,16 +43,16 @@
 <body>
   <div id="rotateHint" class="rotate-hint" aria-hidden="true">
     <div class="rotate-icon" aria-hidden="true">📱↻</div>
-    <p>Turn your device sideways (landscape) — the camera view and block zones are designed for a wide screen.</p>
+    <p>端末を横向きにしてください — カメラ映像とブロックの判定エリアは横長画面向けに作られています。</p>
   </div>
 
   <div id="tutorialOverlay" class="tutorial-overlay hidden" aria-hidden="true">
-    <button id="tutorialSkipButton" type="button" class="tutorial-skip">Skip ✕</button>
+    <button id="tutorialSkipButton" type="button" class="tutorial-skip">スキップ ✕</button>
     <div class="tutorial-card">
       <div class="tutorial-step" data-step="0">
         <div class="tutorial-emoji" aria-hidden="true">👋🧊</div>
-        <h2>Hi! Let's play!</h2>
-        <p>Show your blocks to the camera to make math problems.</p>
+        <h2>こんにちは！遊んでみよう！</h2>
+        <p>カメラにブロックを見せて、算数の問題を作ろう。</p>
       </div>
       <div class="tutorial-step" data-step="1" hidden>
         <div class="tutorial-emoji tutorial-blocks-visual" aria-hidden="true">
@@ -66,30 +66,30 @@
             <text x="26" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" font-family="'Baloo 2',sans-serif">3</text>
           </svg>
         </div>
-        <h2>Where do blocks go?</h2>
-        <p>Put your <b>red blocks</b> in the <span class="tutorial-red">red box</span> to count.<br>Put your <b>number block</b> in the <span class="tutorial-black">black box</span>.</p>
+        <h2>ブロックはどこに置くの？</h2>
+        <p><b>赤いブロック</b>は<span class="tutorial-red">赤い枠</span>に置いて数えます。<br><b>数字ブロック</b>は<span class="tutorial-black">黒い枠</span>に置きます。</p>
       </div>
       <div class="tutorial-step" data-step="2" hidden>
         <div class="tutorial-emoji" aria-hidden="true">💎🎉</div>
-        <h2>Get it right!</h2>
-        <p>Get it right and watch what happens!</p>
+        <h2>正解してみよう！</h2>
+        <p>正解すると何が起きるか見てみよう！</p>
       </div>
       <div class="tutorial-dots" aria-hidden="true">
         <span class="tutorial-dot is-active"></span>
         <span class="tutorial-dot"></span>
         <span class="tutorial-dot"></span>
       </div>
-      <button id="tutorialNextButton" type="button" class="tutorial-next">Next</button>
+      <button id="tutorialNextButton" type="button" class="tutorial-next">次へ</button>
     </div>
   </div>
 
   <div id="stage" class="stage" data-mode="camera">
     <div class="canvas-wrap" id="dropZone">
-      <canvas id="canvas" aria-label="Detection result"></canvas>
+      <canvas id="canvas" aria-label="検出結果"></canvas>
       <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
-      <canvas id="practiceCanvas" aria-label="Blue cube practice detection" aria-hidden="true" style="pointer-events:none;"></canvas>
+      <canvas id="practiceCanvas" aria-label="青いキューブ練習モードの検出結果" aria-hidden="true" style="pointer-events:none;"></canvas>
       <video id="video" playsinline muted class="hidden"></video>
-      <div id="loading" class="loading hidden">Getting ready…</div>
+      <div id="loading" class="loading hidden">準備中…</div>
       <div id="cameraMessage" class="camera-message hidden"></div>
     </div>
 
@@ -98,14 +98,14 @@
            live in the settings drawer now — the app is basically always
            camera mode, so that switch doesn't need a prominent top-level
            control or an on-stage label. -->
-      <div id="opPill" class="mode-pill" role="tablist" aria-label="Choose operation">
-        <button id="opMultiplyButton" type="button" class="mode-chip is-active" role="tab" aria-selected="true" title="Multiplication">×</button>
-        <button id="opAddButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Addition">+</button>
-        <button id="opSubtractButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Subtraction">−</button>
-        <button id="opPracticeButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="Practice: place N blue cubes">🔢</button>
+      <div id="opPill" class="mode-pill" role="tablist" aria-label="問題の種類を選択">
+        <button id="opMultiplyButton" type="button" class="mode-chip is-active" role="tab" aria-selected="true" title="掛け算">×</button>
+        <button id="opAddButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="足し算">+</button>
+        <button id="opSubtractButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="引き算">−</button>
+        <button id="opPracticeButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="練習：青いキューブをN個置く">🔢</button>
       </div>
       <div id="scoreHud" class="score-hud hidden"><span aria-hidden="true">💎</span><span id="scoreValue">0</span></div>
-      <button id="settingsButton" type="button" class="icon-button" aria-label="Settings">⚙️</button>
+      <button id="settingsButton" type="button" class="icon-button" aria-label="設定">⚙️</button>
     </header>
 
     <div id="mascot" class="mascot state-sleep" aria-hidden="true"><span id="mascotFace">💤</span></div>
@@ -117,18 +117,18 @@
             <circle class="scan-ring-bg" cx="22" cy="22" r="18" />
             <circle id="scanRingProgress" class="scan-ring-fg" cx="22" cy="22" r="18" />
           </svg>
-          <span id="liveBadge" class="scan-ring-dot hidden">Reading…</span>
+          <span id="liveBadge" class="scan-ring-dot hidden">読み取り中…</span>
         </span>
         <div class="equation-text">
           <strong id="count"></strong>
-          <span id="equation">Start the camera</span>
+          <span id="equation">カメラを開始してください</span>
         </div>
       </div>
       <p id="arrangement" class="hud-sub"></p>
 
       <div id="cardHudWrap" class="hud-pill card-pill">
-        <span id="cardBadge" class="hud-dot hidden">Reading…</span>
-        <span class="card-label">Number</span>
+        <span id="cardBadge" class="hud-dot hidden">読み取り中…</span>
+        <span class="card-label">こたえ</span>
         <strong id="cardValue">–</strong>
       </div>
       <p id="cardDetail" class="hud-sub"></p>
@@ -140,8 +140,8 @@
 
     <div id="cameraToolbar" class="toolbar">
       <div id="startOverlay" class="start-overlay">
-        <p class="start-copy">Show your blocks and number block to the camera</p>
-        <button id="startCameraButton" type="button" class="shutter-button">📷 Start camera</button>
+        <p class="start-copy">ブロックと数字ブロックをカメラに見せてください</p>
+        <button id="startCameraButton" type="button" class="shutter-button">📷 カメラを開始</button>
       </div>
     </div>
 
@@ -161,77 +161,77 @@
   <div id="drawerScrim" class="drawer-scrim"></div>
   <aside id="settingsDrawer" class="drawer" aria-hidden="true">
     <div class="drawer-header">
-      <h2>Settings</h2>
-      <button id="closeSettingsButton" type="button" class="text-button">Close</button>
+      <h2>設定</h2>
+      <button id="closeSettingsButton" type="button" class="text-button">閉じる</button>
     </div>
 
-    <p id="hint" class="hint">Show red blocks and your number block to the camera to read the equation and check the answer automatically. Use the ×/+/− chip at the top to switch problem type — addition and subtraction use two marked zones instead of a grid.</p>
+    <p id="hint" class="hint">赤いブロックと数字ブロックをカメラに見せると、式を読み取って自動で採点します。上部の×/+/−チップで問題の種類を切り替えられます — 足し算・引き算は格子ではなく2つの枠を使います。</p>
 
-    <button id="showTutorialButton" type="button" class="secondary drawer-full-button">🎓 Show the tutorial again</button>
+    <button id="showTutorialButton" type="button" class="secondary drawer-full-button">🎓 チュートリアルをもう一度見る</button>
 
     <section class="controls">
-      <div class="section-title"><h2>Camera</h2></div>
+      <div class="section-title"><h2>カメラ</h2></div>
       <label>
-        <span>Choose camera</span>
-        <select id="cameraSelect" class="camera-select hidden" aria-label="Choose camera"></select>
+        <span>カメラを選択</span>
+        <select id="cameraSelect" class="camera-select hidden" aria-label="カメラを選択"></select>
       </label>
-      <div class="drawer-button-row" role="tablist" aria-label="Switch input mode">
-        <button id="modeCameraButton" type="button" class="secondary is-active" role="tab" aria-selected="true">📷 Live camera</button>
-        <button id="modeImageButton" type="button" class="secondary" role="tab" aria-selected="false">🖼️ Photo test</button>
+      <div class="drawer-button-row" role="tablist" aria-label="入力モードの切り替え">
+        <button id="modeCameraButton" type="button" class="secondary is-active" role="tab" aria-selected="true">📷 ライブカメラ</button>
+        <button id="modeImageButton" type="button" class="secondary" role="tab" aria-selected="false">🖼️ 写真でテスト</button>
       </div>
       <label class="switch-row">
-        <span>Light (helps in dim rooms)</span>
+        <span>ライト（暗い部屋で役立ちます）</span>
         <input id="torchEnabled" type="checkbox" />
       </label>
       <p id="torchStatus" class="drawer-note hidden"></p>
-      <button id="stopCameraButton" type="button" class="secondary drawer-full-button" disabled>⏹ Stop camera</button>
+      <button id="stopCameraButton" type="button" class="secondary drawer-full-button" disabled>⏹ カメラを停止</button>
     </section>
 
     <div id="imageToolbar" class="toolbar hidden">
-      <p class="drawer-note">A mode for testing the detection algorithm on a still photo (useful when tuning the sliders below).</p>
-      <label class="upload-button" for="imageInput">Choose a photo</label>
+      <p class="drawer-note">静止画で検出アルゴリズムを試すモードです（下のスライダー調整に便利です）。</p>
+      <label class="upload-button" for="imageInput">写真を選択</label>
       <input id="imageInput" type="file" accept="image/*" />
-      <button id="sampleButton" type="button" class="secondary">Reset to sample photo</button>
+      <button id="sampleButton" type="button" class="secondary">サンプル写真に戻す</button>
       <span id="filename">prototype-red-blocks-sample.png</span>
     </div>
 
     <section class="controls">
       <div class="section-title">
-        <h2>Detection tuning</h2>
-        <button id="resetButton" type="button" class="text-button">Reset to defaults</button>
+        <h2>検知の調整</h2>
+        <button id="resetButton" type="button" class="text-button">初期設定に戻す</button>
       </div>
       <label>
-        <span>Red sensitivity <output id="redOutput">25</output></span>
+        <span>赤感度 <output id="redOutput">25</output></span>
         <input id="redStrength" type="range" min="0" max="45" value="25" />
       </label>
       <label>
-        <span>Minimum size <output id="areaOutput">0.020%</output></span>
+        <span>最小サイズ <output id="areaOutput">0.020%</output></span>
         <input id="minArea" type="range" min="5" max="100" value="20" />
       </label>
       <label>
-        <span>Bridge strength <output id="bridgeOutput">2</output></span>
+        <span>ブリッジ強度 <output id="bridgeOutput">2</output></span>
         <input id="bridge" type="range" min="0" max="5" value="2" />
       </label>
       <label class="switch-row">
-        <span>Use yellow marker (tape)</span>
+        <span>黄色いマーカー（テープ）を使う</span>
         <input id="useMarkers" type="checkbox" checked />
       </label>
     </section>
 
     <section class="controls">
       <div class="section-title">
-        <h2>Number block settings</h2>
+        <h2>数字ブロックの設定</h2>
       </div>
       <label class="switch-row">
-        <span>Only look at the number zone (only if its position is fixed)</span>
+        <span>数字ゾーンだけを見る（位置が固定されている場合のみ）</span>
         <input id="cardZoneEnabled" type="checkbox" />
       </label>
       <label>
-        <span>Block contrast adjustment <output id="cardContrastOutput">0</output></span>
+        <span>ブロックのコントラスト調整 <output id="cardContrastOutput">0</output></span>
         <input id="cardContrast" type="range" min="-40" max="40" step="5" value="0" />
       </label>
       <label class="switch-row">
-        <span>Debug view (color-coded overlay + tap the video to check a pixel)</span>
+        <span>デバッグ表示（色分けオーバーレイ＋映像をタップしてピクセルを確認）</span>
         <input id="debugMode" type="checkbox" />
       </label>
     </section>
@@ -277,21 +277,22 @@
     </section>
 
     <section class="legend">
-      <h2>Legend</h2>
-      <p><i class="box good"></i> Detected red block</p>
-      <p><i class="box card"></i> Detected number block</p>
-      <p><i class="dot"></i> Recognized center point</p>
-      <p>The ring shows "how close to locked in", and the character shows the current state.</p>
-      <p>Debug view colors: <b style="color:#00e278">green</b> = classified as red block / <b style="color:#ffaa00">orange</b> = classified as yellow / <b style="color:#3b82f6">blue</b> = candidate black sticker</p>
+      <h2>凡例</h2>
+      <p><i class="box good"></i> 検出された赤ブロック</p>
+      <p><i class="box card"></i> 検出された数字ブロック</p>
+      <p><i class="dot"></i> 認識された中心点</p>
+      <p>リングは「確定にどれだけ近いか」を示し、キャラクターは現在の状態を表します。</p>
+      <p>デバッグ表示の色：<b style="color:#00e278">緑</b> = 赤ブロックと判定 / <b style="color:#ffaa00">オレンジ</b> = 黄色と判定 / <b style="color:#3b82f6">青</b> = 黒いシールの候補</p>
     </section>
 
-    <p class="drawer-footer">Success criteria: the photo mode correctly counts red blocks; the live camera mode reliably locks in the equation and the number-block answer.</p>
-    <p class="drawer-footer" id="buildStamp">Build: 2026-09-09-27</p>
+    <p class="drawer-footer">成功基準：写真モードで赤ブロックを正しくカウントし、ライブカメラモードで式と数字ブロックのこたえを確実に確定できること。</p>
+    <p class="drawer-footer" id="buildStamp">ビルド: 2026-09-09-27</p>
   </aside>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="./digit-model.js"></script>
   <script src="./app.js"></script>
+  <script src="./edge-detect.js"></script>
   <script src="./blue-detect.js"></script>
   <script src="./cube-stabilizer.js"></script>
   <script src="./cube-logger.js"></script>

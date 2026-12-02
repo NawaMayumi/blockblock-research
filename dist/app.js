@@ -81,7 +81,7 @@ function loadUrl(url, name, { silent = false } = {}) {
     if (!silent) loading.classList.add('hidden');
   };
   image.onerror = () => {
-    if (!silent) loading.textContent = 'Could not load the image. Please choose a different photo.';
+    if (!silent) loading.textContent = '画像を読み込めませんでした。別の写真を選んでください。';
   };
   image.src = url;
 }
@@ -570,10 +570,10 @@ function updateResult(boxes, grid) {
   const arrangement = document.querySelector('#arrangement');
   if (grid) {
     equation.textContent = `${grid.rows} × ${grid.cols} = ${grid.rows * grid.cols}`;
-    arrangement.textContent = `Recognized as ${grid.rows} row${grid.rows === 1 ? '' : 's'} × ${grid.cols} column${grid.cols === 1 ? '' : 's'}.`;
+    arrangement.textContent = `${grid.rows}段 × ${grid.cols}列 として認識しました。`;
   } else {
-    equation.textContent = boxes.length ? 'Arrange them in a grid to see an equation' : 'No red blocks found';
-    arrangement.textContent = boxes.length ? 'Not arranged in a grid, so only the count is shown.' : 'Try adjusting the sliders, or pick a different photo.';
+    equation.textContent = boxes.length ? '格子状に並べると式が表示されます' : '赤ブロックが見つかりません';
+    arrangement.textContent = boxes.length ? '格子状に並んでいないため、個数のみ表示しています。' : 'スライダーを調整するか、別の写真を選んでください。';
   }
 }
 
@@ -1099,7 +1099,7 @@ function drawCelebrationOverlay(now) {
   ctx.globalAlpha = alpha;
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  const text = `Correct! ${celebration.answer}`;
+  const text = `せいかい！ ${celebration.answer}`;
   // Shrink to fit: canvas.width is the internal (video-resolution) backing
   // size, but the canvas is displayed with `object-fit: cover`, which
   // crops it to match the on-screen box's aspect ratio (e.g. a landscape
@@ -1137,7 +1137,7 @@ function drawCelebrationOverlay(now) {
 // no red, no "wrong", just an encouraging "try again".
 function drawTryAgainOverlay(now) {
   const cx = canvas.width / 2, cy = canvas.height * 0.32 + Math.sin(now / 260) * 6;
-  const text = '🤔 Try again!';
+  const text = '🤔 もう一度！';
   let fontSize = Math.max(24, canvas.width / 19);
   const maxTextW = visibleCanvasWidth() * 0.86;
   ctx.save();
@@ -1357,24 +1357,24 @@ function describePayload(payload) {
     if (grid) {
       return {
         equationText: `${grid.rows} × ${grid.cols} = ?`,
-        subText: `Arranged as ${grid.rows} row${grid.rows === 1 ? '' : 's'} × ${grid.cols} column${grid.cols === 1 ? '' : 's'}. What's the answer?`
+        subText: `${grid.rows}段 × ${grid.cols}列 に並んでいます。こたえは？`
       };
     }
     return {
-      equationText: boxesCount ? 'Line the blocks up into rows and columns' : 'No red blocks found',
-      subText: 'Not arranged in a grid yet.'
+      equationText: boxesCount ? 'ブロックを縦横に並べてください' : '赤ブロックが見つかりません',
+      subText: 'まだ格子状に並んでいません。'
     };
   }
   const { leftCount, rightCount } = payload;
   if (leftCount > 0 && rightCount > 0) {
     return {
       equationText: `${leftCount} + ${rightCount} = ?`,
-      subText: `Left box: ${leftCount}. Right box: ${rightCount}. What's the answer?`
+      subText: `左の枠：${leftCount}個。右の枠：${rightCount}個。こたえは？`
     };
   }
   return {
-    equationText: 'Put blocks in both boxes',
-    subText: 'Place at least one block in the left box and the right box.'
+    equationText: '両方の枠にブロックを置いてください',
+    subText: '左の枠と右の枠に、それぞれ1個以上ブロックを置いてください。'
   };
 }
 
@@ -1392,12 +1392,12 @@ function updateLivePanel(confirmed, holdActive, isCurrentlyStable, progress) {
     const { equationText, subText } = describePayload(confirmed.payload);
     equation.textContent = equationText;
     arrangement.textContent = subText;
-    liveBadge.textContent = isCurrentlyStable ? 'Locked in' : 'Reading…';
+    liveBadge.textContent = isCurrentlyStable ? '確定！' : '読み取り中…';
     liveBadge.classList.toggle('is-confirmed', isCurrentlyStable);
   } else {
-    equation.textContent = 'Hold still for a moment…';
-    arrangement.textContent = 'Keep the blocks still for about 2 seconds.';
-    liveBadge.textContent = 'Reading…';
+    equation.textContent = '少しの間そのままにしてください…';
+    arrangement.textContent = 'ブロックを2秒ほど動かさないでください。';
+    liveBadge.textContent = '読み取り中…';
     liveBadge.classList.remove('is-confirmed');
   }
 }
@@ -1658,8 +1658,8 @@ function sampleDebugPixel(clientX, clientY) {
   const isYellow = yellowPixel(r, g, b, 20);
   const isDarkRough = brightness < 110 && saturation < 0.35; // rough guide only; the real check is per-tile adaptive
   debugInfoEl.textContent =
-    `Tapped: RGB(${r},${g},${b}) brightness ${brightness.toFixed(0)} saturation ${saturation.toFixed(2)} ` +
-    `R/B ${rbRatio.toFixed(2)} G/B ${gbRatio.toFixed(2)} → red:${isRed ? 'yes' : 'no'} yellow:${isYellow ? 'yes' : 'no'} dark:${isDarkRough ? 'yes' : 'no'}`;
+    `タップ位置: RGB(${r},${g},${b}) 明度 ${brightness.toFixed(0)} 彩度 ${saturation.toFixed(2)} ` +
+    `R/B ${rbRatio.toFixed(2)} G/B ${gbRatio.toFixed(2)} → 赤:${isRed ? 'はい' : 'いいえ'} 黄:${isYellow ? 'はい' : 'いいえ'} 暗い:${isDarkRough ? 'はい' : 'いいえ'}`;
   debugInfoEl.classList.remove('hidden');
 }
 
@@ -1793,18 +1793,18 @@ function updateCardPanel(cardState, liveResults) {
     const results = confirmed.payload;
     cardValueEl.textContent = confirmed.signature;
     cardDetailEl.textContent = results.map(r => `${r.top.value} (${Math.round(r.top.confidence * 100)}%)`).join('  ');
-    cardBadge.textContent = isCurrentlyStable ? 'Locked in' : 'Reading…';
+    cardBadge.textContent = isCurrentlyStable ? '確定！' : '読み取り中…';
     cardBadge.classList.toggle('is-confirmed', isCurrentlyStable);
     if (isCurrentlyStable && lastEmittedCardSeq !== confirmed.signature) {
       lastEmittedCardSeq = confirmed.signature;
       emitCardResult(confirmed.signature, results);
     }
   } else {
-    cardValueEl.textContent = liveResults.length ? 'Reading…' : '–';
+    cardValueEl.textContent = liveResults.length ? '読み取り中…' : '–';
     cardDetailEl.textContent = liveResults.length
       ? liveResults.map(r => `${r.top.value} (${Math.round(r.top.confidence * 100)}%)`).join('  ')
-      : 'Show a digit block to the camera.';
-    cardBadge.textContent = 'Reading…';
+      : '数字ブロックをカメラに見せてください。';
+    cardBadge.textContent = '読み取り中…';
     cardBadge.classList.remove('is-confirmed');
     lastEmittedCardSeq = null;
   }
@@ -1812,7 +1812,7 @@ function updateCardPanel(cardState, liveResults) {
 
 function resetCardPanel() {
   cardValueEl.textContent = '–';
-  cardDetailEl.textContent = 'Start the camera to begin.';
+  cardDetailEl.textContent = 'カメラを開始してください。';
   cardBadge.classList.add('hidden');
   cardBadge.classList.remove('is-confirmed');
   cardHudWrap.classList.remove('mismatch');
@@ -1934,8 +1934,8 @@ function drawSubtractZones(d) {
   const labelPad = Math.max(6, canvas.height / 60);
   ctx.font = `700 ${labelSize}px sans-serif`;
   ctx.fillStyle = color;
-  ctx.fillText('Blocks', d.pileZone.x + d.pileZone.w / 2, d.pileZone.y + labelPad);
-  ctx.fillText('Taken away', d.takenZone.x + d.takenZone.w / 2, d.takenZone.y + labelPad);
+  ctx.fillText('ブロック', d.pileZone.x + d.pileZone.w / 2, d.pileZone.y + labelPad);
+  ctx.fillText('取り除いた分', d.takenZone.x + d.takenZone.w / 2, d.takenZone.y + labelPad);
   fillAnswerText('Number', d.answerZone.x + d.answerZone.w / 2, d.answerZone.y + labelPad);
 
   ctx.textBaseline = 'middle';
@@ -2041,15 +2041,15 @@ function processSubtractTick(now, frame, strength) {
     // the answer. Only the frozen start and the taken-away count (both
     // already chosen/known by the child) are shown.
     equation.textContent = `${subtractLockedStart} − ${takenAwayCount} = ?`;
-    arrangement.textContent = "Count what's left, then show your answer.";
+    arrangement.textContent = '残りの数を数えて、こたえを見せてください。';
   } else if (pileBoxes.length > 0) {
-    equation.textContent = `${pileBoxes.length} block${pileBoxes.length === 1 ? '' : 's'} — move some away when ready`;
-    arrangement.textContent = 'Move red blocks to the middle box to take them away.';
+    equation.textContent = `${pileBoxes.length}個 — 準備ができたら取り除いてください`;
+    arrangement.textContent = '赤ブロックを真ん中の枠に動かして取り除きます。';
   } else {
-    equation.textContent = 'Set up your starting pile of blocks';
-    arrangement.textContent = 'Place red blocks in the left box.';
+    equation.textContent = '最初のブロックの山を準備してください';
+    arrangement.textContent = '左の枠に赤ブロックを置いてください。';
   }
-  liveBadge.textContent = pileState.isCurrentlyStable ? 'Locked in' : 'Reading…';
+  liveBadge.textContent = pileState.isCurrentlyStable ? '確定！' : '読み取り中…';
   liveBadge.classList.toggle('is-confirmed', pileState.isCurrentlyStable);
 
   // Same frozen `subtractLockedStart` as the HUD text above — the banner
@@ -2077,7 +2077,7 @@ function processSubtractTick(now, frame, strength) {
   const isCorrect = isReadyToCheck && pileBoxes.length === expectedRemaining && cardAnswer === expectedRemaining;
   const isMismatch = isReadyToCheck && !isCorrect;
   cardHudWrap.classList.toggle('mismatch', isMismatch);
-  cardFeedbackEl.textContent = isMismatch ? 'Not quite — try again!' : '';
+  cardFeedbackEl.textContent = isMismatch ? 'おしい！もう一度！' : '';
   cardFeedbackEl.classList.toggle('hidden', !isMismatch);
 
   if (isCorrect) {
@@ -2189,7 +2189,7 @@ function processCameraTick(now) {
   // would just hand it over on a wrong guess).
   const isMismatch = blockAnswer !== null && cardAnswer !== null && blockAnswer !== cardAnswer;
   cardHudWrap.classList.toggle('mismatch', isMismatch);
-  cardFeedbackEl.textContent = isMismatch ? 'Not quite — try again!' : '';
+  cardFeedbackEl.textContent = isMismatch ? 'おしい！もう一度！' : '';
   cardFeedbackEl.classList.toggle('hidden', !isMismatch);
   if (blockAnswer !== null && cardAnswer !== null && blockAnswer === cardAnswer) {
     const key = `${blockState.confirmed.signature}=${cardState.confirmed.signature}`;
@@ -2292,18 +2292,18 @@ function hideCameraMessage() {
 function cameraErrorMessage(error) {
   const name = error && error.name;
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Camera access was not allowed. Please allow camera access for this site in your browser settings.';
+    return 'カメラへのアクセスが許可されていません。ブラウザの設定でこのサイトのカメラ利用を許可してください。';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'No camera was found. Please check that a camera is connected.';
+    return 'カメラが見つかりません。カメラが接続されているか確認してください。';
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'Could not start the camera. Please check that no other app is using it.';
+    return 'カメラを開始できませんでした。他のアプリがカメラを使用していないか確認してください。';
   }
   if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
-    return 'No camera matching the requested settings was found.';
+    return '指定した条件に合うカメラが見つかりませんでした。';
   }
-  return 'An error occurred while starting the camera.';
+  return 'カメラの開始中にエラーが発生しました。';
 }
 
 async function populateCameraSelect() {
@@ -2315,7 +2315,7 @@ async function populateCameraSelect() {
       videoInputs.forEach((d, i) => {
         const option = document.createElement('option');
         option.value = d.deviceId;
-        option.textContent = d.label || `Camera ${i + 1}`;
+        option.textContent = d.label || `カメラ ${i + 1}`;
         cameraSelect.appendChild(option);
       });
       const currentTrack = cameraStream && cameraStream.getVideoTracks()[0];
@@ -2354,13 +2354,13 @@ async function enableAutofocusIfSupported(stream) {
 // constraint is boolean only (no cross-browser way to dim it).
 function setTorchStatus(state) {
   if (state === 'on') {
-    torchStatusEl.textContent = 'Light ON';
+    torchStatusEl.textContent = 'ライト ON';
     torchStatusEl.classList.remove('hidden');
   } else if (state === 'unsupported') {
-    torchStatusEl.textContent = 'Light not supported on this camera';
+    torchStatusEl.textContent = 'このカメラはライトに対応していません';
     torchStatusEl.classList.remove('hidden');
   } else if (state === 'off') {
-    torchStatusEl.textContent = 'Light OFF';
+    torchStatusEl.textContent = 'ライト OFF';
     torchStatusEl.classList.remove('hidden');
   } else {
     torchStatusEl.classList.add('hidden');
@@ -2418,11 +2418,11 @@ function attachStream(stream) {
 async function startCamera(deviceId) {
   hideCameraMessage();
   if (!window.isSecureContext) {
-    showCameraMessage('Camera access requires HTTPS or localhost. Please open this page over localhost while developing.');
+    showCameraMessage('カメラの利用にはHTTPSまたはlocalhostでの表示が必要です。開発中はlocalhost経由でこのページを開いてください。');
     return;
   }
   if (!supportsCamera()) {
-    showCameraMessage('Your browser does not support camera access. Please try a recent version of Chrome or Safari.');
+    showCameraMessage('お使いのブラウザはカメラ利用に対応していません。最新版のChromeまたはSafariをお試しください。');
     return;
   }
   // A modest resolution bump over whatever the browser would default to,
@@ -2491,8 +2491,8 @@ function setMode(newMode) {
   imageToolbar.classList.toggle('hidden', mode !== 'image');
   cameraToolbar.classList.toggle('hidden', mode !== 'camera');
   hint.textContent = mode === 'image'
-    ? 'Red blocks are outlined in teal. You can also drag a different photo in here.'
-    : 'Start the camera to detect red blocks and digit blocks in real time. Use the ×/+/− chip at the top to switch problem type.';
+    ? '赤ブロックは青緑色の枠で囲まれます。別の写真をここにドラッグすることもできます。'
+    : 'カメラを開始すると、赤ブロックと数字ブロックをリアルタイムで検出します。上部の×/+/−チップで問題の種類を切り替えられます。';
   if (mode === 'image') {
     stopCamera();
     hideCameraMessage();
@@ -2527,8 +2527,8 @@ function setOperation(newOp) {
 
 function resetLivePanel() {
   document.querySelector('#count').textContent = '';
-  document.querySelector('#equation').textContent = 'Start the camera to begin';
-  document.querySelector('#arrangement').textContent = 'Show your blocks to the camera to check the arrangement.';
+  document.querySelector('#equation').textContent = 'カメラを開始してください';
+  document.querySelector('#arrangement').textContent = 'ブロックをカメラに見せて配置を確認します。';
   liveBadge.classList.add('hidden');
   liveBadge.classList.remove('is-confirmed');
   scanRingProgressEl.style.strokeDashoffset = String(SCAN_RING_CIRCUMFERENCE);
@@ -2584,7 +2584,7 @@ function showTutorialStep(i) {
   tutorialStepIndex = i;
   tutorialStepEls.forEach((el, idx) => { el.hidden = idx !== i; });
   tutorialDotEls.forEach((el, idx) => el.classList.toggle('is-active', idx === i));
-  tutorialNextButton.textContent = i === tutorialStepEls.length - 1 ? "Let's go!" : 'Next';
+  tutorialNextButton.textContent = i === tutorialStepEls.length - 1 ? 'はじめる！' : '次へ';
 }
 function openTutorial() {
   showTutorialStep(0);
@@ -2658,7 +2658,7 @@ loadUrl(SAMPLE_URL, SAMPLE_NAME, { silent: true });
 if (window.CardDigitModel) {
   window.CardDigitModel.ready.catch(() => {
     const el = document.querySelector('#fontWarning');
-    el.textContent = '⚠️ Failed to load the digit templates (dist/digits/*.svg). Digit-block recognition will not work.';
+    el.textContent = '⚠️ 数字のテンプレート(dist/digits/*.svg)を読み込めませんでした。数字ブロックの認識は動作しません。';
     el.classList.remove('hidden');
   });
 }

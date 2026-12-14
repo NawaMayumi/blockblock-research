@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>カメラ配信 — BlockBlock</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: #0b1511; color: #fff;
+      font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    }
+    h1 { font-size: 1.1rem; margin: 6px 0 0; text-align: center; }
+    p.note { font-size: .85rem; color: #b9c7bf; text-align: center; margin: 0; max-width: 46ch; }
+    .video-wrap {
+      position: relative; width: 100%; max-width: 480px; aspect-ratio: 3/4;
+      background: #000; border-radius: 16px; overflow: hidden;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .status-pill {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 999px; font-size: .8rem;
+    }
+    .status-pill.is-connected { background: rgba(0,200,100,.85); }
+    .status-pill.is-error { background: rgba(200,60,40,.9); }
+    .code-row { display: flex; gap: 8px; width: 100%; max-width: 480px; }
+    input[type="text"] {
+      flex: 1; font: inherit; font-size: 1.3rem; letter-spacing: .2em; text-align: center;
+      text-transform: uppercase; padding: 12px; border-radius: 10px; border: 1px solid #2c3832;
+      background: #121c17; color: #fff;
+    }
+    .buttons { display: flex; gap: 10px; width: 100%; max-width: 480px; }
+    button {
+      flex: 1; font: inherit; font-weight: 800; font-size: 1rem; padding: 14px;
+      border-radius: 999px; border: none; color: #fff; background: #3a4a42;
+    }
+    button.primary { background: #2e9e63; }
+    button:disabled { opacity: .5; }
+    .switch-cam {
+      position: absolute; bottom: 10px; right: 10px; width: 42px; height: 42px;
+      border-radius: 50%; background: rgba(0,0,0,.55); display: flex; align-items: center;
+      justify-content: center; font-size: 1.2rem; flex: none; padding: 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>📱 BlockBlockカメラ配信</h1>
+  <p class="note">このiPhoneのカメラ映像を、PC側のBlockBlockアプリに送ります。映像は直接PCに送られ、どこにも保存されません。</p>
+
+  <div class="video-wrap">
+    <video id="preview" playsinline muted autoplay></video>
+    <span id="statusPill" class="status-pill">カメラ待機中</span>
+    <button id="switchCamButton" type="button" class="switch-cam" title="前面/背面カメラ切替">🔄</button>
+  </div>
+
+  <div class="code-row">
+    <input id="codeInput" type="text" maxlength="4" placeholder="接続コード" autocapitalize="characters" autocorrect="off" />
+  </div>
+
+  <div class="buttons">
+    <button id="connectButton" type="button" class="primary">接続する</button>
+    <button id="disconnectButton" type="button" disabled>切断</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="./sender.js"></script>
+</body>
+</html>

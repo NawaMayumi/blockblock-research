@@ -38,6 +38,11 @@
     .practice-feedback.is-wrong { background: rgba(255,176,32,.92); color: #3a2400; }
     .practice-feedback.hidden { display: none; }
     #practiceDoneButton.hidden, #practiceNextButton.hidden { display: none; }
+    #remoteCameraPanel.hidden { display: none; }
+    #remoteCameraCode { text-align: center; font-size: 1.4rem; font-weight: 800; letter-spacing: .12em; margin: 8px 0; }
+    #remoteCameraQr { display: flex; justify-content: center; margin: 10px 0; }
+    #remoteCameraQr img, #remoteCameraQr canvas { background: #fff; padding: 8px; border-radius: 10px; }
+    #remoteCameraLink { word-break: break-all; }
   </style>
 </head>
 <body>
@@ -187,6 +192,20 @@
       <button id="stopCameraButton" type="button" class="secondary drawer-full-button" disabled>⏹ カメラを停止</button>
     </section>
 
+    <section class="controls">
+      <div class="section-title"><h2>📱 iPhoneのカメラを使う</h2></div>
+      <p class="drawer-note">Continuity Cameraが使えない端末（Chromebookなど）でも、iPhoneのカメラ映像をネットワーク経由でこのページに送って使えます。映像は直接iPhoneからこの端末に送られ、外部には保存されません（接続の仲介のみ無料の外部サービスを利用します）。</p>
+      <button id="remoteCameraButton" type="button" class="secondary drawer-full-button">接続コードを発行する</button>
+      <div id="remoteCameraPanel" class="hidden">
+        <p class="drawer-note">iPhoneのSafariで下のQRコードを読み取るか、リンクを開いて接続コードを入力してください。</p>
+        <div id="remoteCameraQr"></div>
+        <p id="remoteCameraCode">----</p>
+        <p class="drawer-note"><a id="remoteCameraLink" href="#" target="_blank" rel="noopener"></a></p>
+        <p id="remoteCameraStatus" class="drawer-note"></p>
+        <button id="remoteCameraDisconnect" type="button" class="secondary drawer-full-button">接続コードを取り消す</button>
+      </div>
+    </section>
+
     <div id="imageToolbar" class="toolbar hidden">
       <p class="drawer-note">静止画で検出アルゴリズムを試すモードです（下のスライダー調整に便利です）。</p>
       <label class="upload-button" for="imageInput">写真を選択</label>
@@ -295,6 +314,8 @@
   </aside>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="./digit-model.js"></script>
   <script src="./app.js"></script>
   <script src="./edge-detect.js"></script>
@@ -302,5 +323,6 @@
   <script src="./cube-stabilizer.js"></script>
   <script src="./cube-logger.js"></script>
   <script src="./practice.js"></script>
+  <script src="./remote-camera.js"></script>
 </body>
 </html>

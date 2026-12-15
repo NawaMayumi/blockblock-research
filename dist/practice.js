@@ -17,6 +17,12 @@
   const opMultiplyButtonEl = document.querySelector('#opMultiplyButton');
   const opAddButtonEl = document.querySelector('#opAddButton');
   const opSubtractButtonEl = document.querySelector('#opSubtractButton');
+  // #opResearchButton (research-task-engine.js) is a 5th tab added after
+  // this file — included here too so switching to it also turns this mode
+  // off, the same as the other three. The only reason this file is touched
+  // at all for the research-mode work; everything else about research mode
+  // lives in its own files.
+  const opResearchButtonEl = document.querySelector('#opResearchButton');
 
   const practiceCanvas = document.querySelector('#practiceCanvas');
   const practiceCtx = practiceCanvas.getContext('2d', { willReadFrequently: true });
@@ -198,8 +204,8 @@
   }
 
   opPracticeButton.addEventListener('click', () => setPracticeActive(true));
-  [opMultiplyButtonEl, opAddButtonEl, opSubtractButtonEl].forEach(btn => {
-    btn.addEventListener('click', () => setPracticeActive(false));
+  [opMultiplyButtonEl, opAddButtonEl, opSubtractButtonEl, opResearchButtonEl].forEach(btn => {
+    if (btn) btn.addEventListener('click', () => setPracticeActive(false));
   });
 
   // putImageData *replaces* pixels (no alpha blending), so the mask is

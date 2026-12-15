@@ -43,6 +43,32 @@
     #remoteCameraQr { display: flex; justify-content: center; margin: 10px 0; }
     #remoteCameraQr img, #remoteCameraQr canvas { background: #fff; padding: 8px; border-radius: 10px; }
     #remoteCameraLink { word-break: break-all; }
+
+    /* Research mode (5-state task engine, facilitator-operated) — see
+       research-task-engine.js. Styled the same way as the practice-mode
+       rules above; kept separate since the two modes are independent. */
+    #researchCanvas { z-index: 7; display: none; }
+    #stage[data-research="on"] #researchCanvas { display: block; }
+    #stage[data-research="on"] .hud-readout { display: none; }
+    #researchChildPanel {
+      position: absolute; left: 0; right: 0; top: 64px; bottom: 0; z-index: 12;
+      display: none; flex-direction: column; align-items: center; justify-content: flex-start;
+      gap: 10px; padding: 16px; text-align: center; pointer-events: none;
+    }
+    #stage[data-research="on"] #researchChildPanel { display: flex; }
+    #researchChildInstruction {
+      margin: 0; background: rgba(17,24,20,.7); color: #fff; font-weight: 800;
+      font-size: 1.3rem; padding: 10px 18px; border-radius: 14px; backdrop-filter: blur(6px);
+    }
+    #researchChildStatus { margin: 0; color: #fff; font-size: .95rem; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+    #researchChildHint, #researchChildResult {
+      margin: 0; font-weight: 700; font-size: 1.1rem; padding: 8px 16px; border-radius: 10px;
+      background: rgba(255,255,255,.92); color: #16281f;
+    }
+    #researchChildHint.hidden, #researchChildResult.hidden { display: none; }
+    #researchZoneStatus { white-space: pre-wrap; font-size: .78rem; color: var(--muted); margin: 4px 0; }
+    #researchFacilitatorButtons { display: flex; flex-direction: column; gap: 8px; }
+    #researchResumeButton.hidden, #researchBreakButton.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -93,6 +119,7 @@
       <canvas id="canvas" aria-label="検出結果"></canvas>
       <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
       <canvas id="practiceCanvas" aria-label="青いキューブ練習モードの検出結果" aria-hidden="true" style="pointer-events:none;"></canvas>
+      <canvas id="researchCanvas" aria-label="研究モードの検出結果" aria-hidden="true" style="pointer-events:none;"></canvas>
       <video id="video" playsinline muted class="hidden"></video>
       <div id="loading" class="loading hidden">準備中…</div>
       <div id="cameraMessage" class="camera-message hidden"></div>
@@ -108,6 +135,7 @@
         <button id="opAddButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="足し算">+</button>
         <button id="opSubtractButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="引き算">−</button>
         <button id="opPracticeButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="練習：青いキューブをN個置く">🔢</button>
+        <button id="opResearchButton" type="button" class="mode-chip" role="tab" aria-selected="false" title="研究モード：まとまりの構成課題">🔬</button>
       </div>
       <div id="scoreHud" class="score-hud hidden"><span aria-hidden="true">💎</span><span id="scoreValue">0</span></div>
       <button id="settingsButton" type="button" class="icon-button" aria-label="設定">⚙️</button>
@@ -161,6 +189,17 @@
         <button id="practiceNextButton" type="button" class="secondary hidden">次へ</button>
       </div>
     </div>
+
+    <!-- Research mode: child-facing side only shows instruction / status /
+         hint / result text — no buttons. Placement-confirm, hints, next,
+         break and abort are all facilitator actions in the settings
+         drawer (see below), per the requirements doc §4. -->
+    <div id="researchChildPanel" aria-hidden="true">
+      <p id="researchChildInstruction"></p>
+      <p id="researchChildStatus"></p>
+      <p id="researchChildHint" class="hidden"></p>
+      <p id="researchChildResult" class="hidden"></p>
+    </div>
   </div>
 
   <div id="drawerScrim" class="drawer-scrim"></div>
@@ -204,6 +243,46 @@
         <p id="remoteCameraStatus" class="drawer-note"></p>
         <button id="remoteCameraDisconnect" type="button" class="secondary drawer-full-button">接続コードを取り消す</button>
       </div>
+    </section>
+
+    <section class="controls">
+      <div class="section-title"><h2>🔬 研究モード（実施者操作）</h2></div>
+      <p class="drawer-note">🔬タブを開いている間、ここが実施者用の操作画面になります。配置確認・ヒント・次へ・休憩・中止はすべてここから行い、子ども向けの画面（盤面側）には指示文と結果だけを表示します。ログは🔢タブと共通の書き出しボタンから取得できます。</p>
+      <label>
+        <span>研究用ID</span>
+        <input id="researchIdInput" type="text" placeholder="例: P001" />
+      </label>
+      <p id="researchTaskInfo" class="drawer-note">課題: -</p>
+      <p class="drawer-note">状態: <strong id="researchStateOutput">-</strong></p>
+      <pre id="researchZoneStatus"></pre>
+      <div id="researchFacilitatorButtons">
+        <button id="researchConfirmButton" type="button" class="secondary drawer-full-button" disabled>配置を確認</button>
+        <button id="researchHintButton" type="button" class="secondary drawer-full-button">ヒントを表示</button>
+        <button id="researchNextTaskButton" type="button" class="secondary drawer-full-button">次の課題へ</button>
+        <button id="researchBreakButton" type="button" class="secondary drawer-full-button">休憩</button>
+        <button id="researchResumeButton" type="button" class="secondary drawer-full-button hidden">再開</button>
+        <button id="researchAbortButton" type="button" class="secondary drawer-full-button">中止</button>
+      </div>
+
+      <div class="section-title" style="margin-top:14px"><h2>検知の調整（研究モード専用）</h2></div>
+      <label>
+        <span>青感度 <output id="researchBlueStrengthOutput">25</output></span>
+        <input id="researchBlueStrength" type="range" min="0" max="45" value="25" />
+      </label>
+      <label>
+        <span>最小サイズ <output id="researchBlueMinAreaOutput">0.020%</output></span>
+        <input id="researchBlueMinArea" type="range" min="5" max="100" value="20" />
+      </label>
+      <label>
+        <span>ブリッジ強度 <output id="researchBlueBridgeOutput">2</output></span>
+        <input id="researchBlueBridge" type="range" min="0" max="5" value="2" />
+      </label>
+      <label>
+        <span>正方形とみなす許容度 <output id="researchSquareToleranceOutput">1.35</output></span>
+        <input id="researchSquareTolerance" type="range" min="110" max="200" step="5" value="135" />
+      </label>
+      <button id="researchCalibrateButton" type="button" class="secondary drawer-full-button">📏 1個だけ置いてキャリブレーション</button>
+      <p id="researchCalibrateOutput" class="drawer-note">未登録</p>
     </section>
 
     <div id="imageToolbar" class="toolbar hidden">
@@ -324,5 +403,7 @@
   <script src="./cube-logger.js"></script>
   <script src="./practice.js"></script>
   <script src="./remote-camera.js"></script>
+  <script src="./task-definitions.js"></script>
+  <script src="./research-task-engine.js"></script>
 </body>
 </html>

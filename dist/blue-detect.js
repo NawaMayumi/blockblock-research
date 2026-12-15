@@ -53,63 +53,44 @@ function longShortRatio(blob) {
 }
 
 // Decides, for one connected blob of blue pixels, how many cubes it
-// represents.
-//
-// A blob's own aggregate aspect ratio ("is it roughly square?") cannot, by
-// itself, tell a single big cube apart from an N×N grid of touching small
-// cubes when N is the same in both directions — a 2×2 (or 3×3, …) cluster
-// of touching cubes is itself roughly square, same as one cube is. So
-// "looks square" is only trusted as the FIRST check when there's a
-// calibrated unit size to back it up (expectedCount <= 1.5 rules out a
-// multi-cube cluster independently of shape). Without calibration, a real
-// internal seam is always looked for FIRST — via the two independent
-// splitting signals below — and "looks square, call it one cube" is only
-// the fallback once neither signal finds a seam:
-//   1. detectTouchingGrid (app.js's / detect-core.js's shadow-density peak
-//      detector, reused as-is).
-//   2. detectTouchingGridByEdges (edge-detect.js) — a matrix/convolution
-//      (Sobel) edge-magnitude version of the same idea, tried only if (1)
-//      didn't confirm. The color-change signal at a seam is often sharper
-//      than the raw density dip, so this catches real seams the density
-//      method misses.
-// A split is only ever accepted when its box count roughly matches the
-// area-based estimate too (once calibrated — before that, any split of 2+
-// boxes is taken, since there's nothing yet to compare it against) —
-// agreement between signals, never a single area division or shape guess
-// alone, is what's allowed to become a confirmed count. Otherwise the blob
-// is reported as indeterminate and must NOT be guessed at — including
-// never just accepting an obviously-rectangular blob as "one (stretched)
-// cube".
+// represents:
+//  - If the blob's shape is roughly square (within `squareAspectTolerance`,
+//    allowing for some camera-angle/lens distortion) AND (we have no
+//    calibration yet, or the blob's size is within ~1.5x a single cube's
+//    registered size), treat it as exactly one cube.
+//  - Otherwise — either the shape is clearly not square, or the area says
+//    it's too big to be one cube — it's touching/merged cubes. Two
+//    independent splitting signals are tried, in order:
+//      1. detectTouchingGrid (app.js's / detect-core.js's shadow-density
+//         peak detector, reused as-is).
+//      2. detectTouchingGridByEdges (edge-detect.js) — a matrix/convolution
+//         (Sobel) edge-magnitude version of the same idea, tried only if
+//         (1) didn't confirm. The color-change signal at a seam is often
+//         sharper than the raw density dip, so this catches real seams the
+//         density method misses, without weakening the rule below.
+//    A split is only ever accepted when its box count roughly matches the
+//    area-based estimate too (or, without calibration, at least produces a
+//    plausible small count) — agreement between signals, never a single
+//    area division or shape guess alone, is what's allowed to become a
+//    confirmed count. Otherwise the blob is reported as indeterminate and
+//    must NOT be guessed at — including never just accepting an
+//    obviously-rectangular blob as "one (stretched) cube".
 function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspectTolerance) {
   const expectedCount = unitArea ? blob.matched / unitArea : 1;
   const looksSquare = longShortRatio(blob) <= squareAspectTolerance;
-
-  // Calibrated AND area-consistent with "exactly one cube" is the
-  // strongest signal available (it rules out a same-shaped multi-cube
-  // cluster by size, not just by shape) — trust it immediately, without
-  // even trying to split.
-  if (unitArea && looksSquare && expectedCount <= 1.5) {
+  if (looksSquare && (!unitArea || expectedCount <= 1.5)) {
     return { boxes: [blob], indeterminate: false, method: 'single' };
   }
-
   const region = { x0: blob.x, y0: blob.y, x1: blob.x + blob.w, y1: blob.y + blob.h };
   const byDensity = detectTouchingGrid(mask, width, height, region);
-  if (byDensity && byDensity.boxes.length >= 2 && (!unitArea || Math.abs(byDensity.boxes.length - expectedCount) <= 1)) {
+  if (byDensity && byDensity.boxes.length >= 2 && Math.abs(byDensity.boxes.length - expectedCount) <= 1) {
     return { boxes: byDensity.boxes, indeterminate: false, method: 'density' };
   }
   if (getEdgeMag) {
     const byEdges = detectTouchingGridByEdges(getEdgeMag(), mask, width, height, region);
-    if (byEdges && byEdges.boxes.length >= 2 && (!unitArea || Math.abs(byEdges.boxes.length - expectedCount) <= 1)) {
+    if (byEdges && byEdges.boxes.length >= 2 && Math.abs(byEdges.boxes.length - expectedCount) <= 1) {
       return { boxes: byEdges.boxes, indeterminate: false, method: 'edge' };
     }
-  }
-
-  // Neither signal found an internal seam: genuinely a single cube, IF its
-  // shape agrees — now the fallback, not the first guess, so an
-  // uncalibrated same-color N×N cluster is never silently miscounted as
-  // "one big cube" just because no one has calibrated a unit size yet.
-  if (looksSquare && (!unitArea || expectedCount <= 1.5)) {
-    return { boxes: [blob], indeterminate: false, method: 'single' };
   }
   return { boxes: [blob], indeterminate: true, method: 'none' };
 }

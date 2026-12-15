@@ -30,6 +30,8 @@
 
   const researchIdInput = document.querySelector('#researchIdInput');
   const taskInfoEl = document.querySelector('#researchTaskInfo');
+  const questProgressEl = document.querySelector('#researchQuestProgress');
+  const childQuestProgressEl = document.querySelector('#researchChildQuestProgress');
   const zoneStatusEl = document.querySelector('#researchZoneStatus');
   const stateOutputEl = document.querySelector('#researchStateOutput');
   const confirmButton = document.querySelector('#researchConfirmButton');
@@ -125,15 +127,18 @@
     childHintEl.classList.add('hidden');
     childResultEl.textContent = '';
     childResultEl.classList.add('hidden');
-    taskInfoEl.textContent = `課題: ${currentTask.id} (v${currentTask.version})`;
+    taskInfoEl.textContent = `課題: ${currentTask.id} (v${currentTask.version} / ${currentTask.type})`;
+    const progressText = `クエスト ${taskIndex + 1}/${TASK_DEFINITIONS.length}`;
+    questProgressEl.textContent = progressText;
+    childQuestProgressEl.textContent = progressText;
     hintButton.disabled = hintsShown >= currentTask.hints.length;
     CubeLogger.logEvent('task_shown', {
       researchId: researchIdInput.value || null,
       taskId: currentTask.id,
       taskVersion: currentTask.version,
+      taskType: currentTask.type,
       instructionText: currentTask.instructionText,
-      unitCount: currentTask.unitCount,
-      groupCount: currentTask.groupCount
+      zoneTargets: currentTask.zones.map(z => z.target)
     });
   }
 
@@ -215,11 +220,18 @@
 
   // --- Facilitator actions ---------------------------------------------
 
+  // One generic success rule covers every task type: each zone's own
+  // `target` (not one count shared by all zones) must match its confirmed
+  // count. Counting is just the 1-zone case; addition/subtraction are the
+  // 2-zone case with different targets each; multiplication-via-addition
+  // is the N-equal-zones case — same rule, no per-type branching here.
+  // Only `resultText` varies by task, in task-definitions.js itself.
   function confirmPlacement() {
     const state = mergeState(false);
     if (state !== 'checkable' || onBreak) return;
     const counts = zoneReadings.map(z => (z.displayState === 'confirmed' ? z.count : 0));
-    const met = counts.length === currentTask.groupCount && counts.every(c => c === currentTask.unitCount);
+    const met = counts.length === currentTask.zones.length &&
+      currentTask.zones.every((zone, i) => counts[i] === zone.target);
     placementResult = met ? 'met' : 'unmet';
     CubeLogger.logEvent('placement_checked', {
       researchId: researchIdInput.value || null,
@@ -228,8 +240,7 @@
       result: placementResult
     });
     if (met) {
-      const total = currentTask.unitCount * currentTask.groupCount;
-      childResultEl.textContent = `${currentTask.unitCount}こずつ　${currentTask.groupCount}つぶん　ぜんぶで${total}こ`;
+      childResultEl.textContent = currentTask.resultText(counts, currentTask);
       childResultEl.classList.remove('hidden');
       if (typeof playCorrectChime === 'function') { try { playCorrectChime(); } catch (e) {} }
     } else {
@@ -409,4 +420,12 @@
   }
 
   requestAnimationFrame(researchTick);
+
+  // Read-only hooks for other pages that embed this app in an iframe (see
+  // simulator.js) to follow which quest step is currently active, so e.g.
+  // the virtual board's zone guides and "place the right answer" preset
+  // can track whichever task the facilitator has actually navigated to,
+  // instead of always assuming the first one.
+  window.getCurrentResearchTask = () => currentTask;
+  window.getResearchTaskIndex = () => taskIndex;
 })();

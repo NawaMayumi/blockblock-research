@@ -195,6 +195,7 @@
          break and abort are all facilitator actions in the settings
          drawer (see below), per the requirements doc §4. -->
     <div id="researchChildPanel" aria-hidden="true">
+      <p id="researchChildQuestProgress" class="hud-sub" style="text-align:center;"></p>
       <p id="researchChildInstruction"></p>
       <p id="researchChildStatus"></p>
       <p id="researchChildHint" class="hidden"></p>
@@ -252,6 +253,7 @@
         <span>研究用ID</span>
         <input id="researchIdInput" type="text" placeholder="例: P001" />
       </label>
+      <p id="researchQuestProgress" class="drawer-note" style="font-weight:700;">クエスト -/-</p>
       <p id="researchTaskInfo" class="drawer-note">課題: -</p>
       <p class="drawer-note">状態: <strong id="researchStateOutput">-</strong></p>
       <pre id="researchZoneStatus"></pre>

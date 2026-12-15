@@ -74,6 +74,22 @@
     img.src = `./digits/digit-${d}.svg`;
   }
 
+  // Follows whichever quest step the facilitator has actually navigated
+  // to inside the iframe (research-task-engine.js exposes this read-only
+  // hook), falling back to the quest's first step if research mode was
+  // never opened yet or the iframe isn't ready. This is what lets the
+  // zone guide and the "正解配置" preset stay useful past task 1 of 5.
+  function getActiveQuestTask() {
+    try {
+      const win = iframe.contentWindow;
+      if (win && typeof win.getCurrentResearchTask === 'function') {
+        const t = win.getCurrentResearchTask();
+        if (t) return t;
+      }
+    } catch (e) { /* cross-origin would throw; this iframe is same-origin */ }
+    return (typeof TASK_DEFINITIONS !== 'undefined') ? TASK_DEFINITIONS[0] : null;
+  }
+
   function drawZoneGuides(zones, color) {
     ctx.strokeStyle = color;
     ctx.setLineDash([7, 6]);
@@ -137,8 +153,14 @@
     ctx.fillStyle = '#d9d9d9';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (zoneGuideToggle.checked && typeof TASK_DEFINITIONS !== 'undefined' && TASK_DEFINITIONS[0]) {
-      drawZoneGuides(TASK_DEFINITIONS[0].zones.map(z => z.rect), 'rgba(0,0,0,.28)');
+    if (zoneGuideToggle.checked) {
+      const activeTask = getActiveQuestTask();
+      if (activeTask) {
+        drawZoneGuides(
+          activeTask.zones.map(z => Object.assign({}, z.rect, { label: `${z.id}: ${z.target}こ` })),
+          'rgba(0,0,0,.32)'
+        );
+      }
     }
     if (addSubZoneGuideToggle.checked) {
       drawZoneGuides(ADD_ZONES, 'rgba(180,60,0,.55)');
@@ -236,32 +258,42 @@
     btn.addEventListener('click', () => scatterBlue(Number(btn.dataset.count)));
   });
 
-  // One-click setup matching task-definitions.js's own worked example
-  // ("3こずつのまとまりを4つ"): 3 well-separated blue cubes per zone.
+  // One-click setup for *whichever quest step is currently active* in the
+  // iframe (see getActiveQuestTask): places each zone's own `target` count
+  // of well-separated blue cubes, spread across the zone width so added
+  // cubes never sit closer than blue-detect.js's dilate/bridge gap (a
+  // too-tight gap is exactly the "touching cubes" case — a different,
+  // deliberate thing to go test by hand instead).
+  function fillZoneWithCubes(zoneRect, count) {
+    const zx = zoneRect.left * canvas.width, zy = zoneRect.top * canvas.height;
+    const zw = zoneRect.width * canvas.width, zh = zoneRect.height * canvas.height;
+    for (let i = 0; i < count; i++) {
+      const f = count === 1 ? 0.5 : 0.14 + (0.72 * i) / (count - 1);
+      objects.push({ x: zx + f * zw, y: zy + zh / 2, type: 'blue' });
+    }
+  }
   researchCorrectButton.addEventListener('click', () => {
-    objects = [];
-    const task = typeof TASK_DEFINITIONS !== 'undefined' ? TASK_DEFINITIONS[0] : null;
+    const task = getActiveQuestTask();
     if (!task) return;
-    task.zones.forEach(zone => {
-      const r = zone.rect;
-      const zx = r.left * canvas.width, zy = r.top * canvas.height;
-      const zw = r.width * canvas.width, zh = r.height * canvas.height;
-      // Spaced well clear of the dilate/bridge gap used by blue-detect.js
-      // (a too-tight gap is exactly the "touching cubes" case, which is a
-      // different, deliberate thing to go test on the manual board).
-      [0.15, 0.5, 0.85].forEach(f => {
-        objects.push({ x: zx + f * zw, y: zy + zh / 2, type: 'blue' });
-      });
-    });
+    objects = [];
+    task.zones.forEach(zone => fillZoneWithCubes(zone.rect, zone.target));
     draw();
   });
+  function updateResearchButtonLabel() {
+    const task = getActiveQuestTask();
+    researchCorrectButton.textContent = task
+      ? `いまのクエストの正解配置（${task.instructionText}）`
+      : '研究課題の正解配置';
+  }
 
   draw();
+  updateResearchButtonLabel();
 
   // Keep the stream "live" even when nothing is being dragged — some of
   // the real app's own logic (e.g. research mode's camera-fault check)
-  // watches for the video frame to keep advancing.
-  setInterval(draw, 200);
+  // watches for the video frame to keep advancing. Also keeps the zone
+  // guide and preset button following the facilitator's current quest step.
+  setInterval(() => { draw(); updateResearchButtonLabel(); }, 200);
 
   const stream = canvas.captureStream(15);
   function attachToIframe() {

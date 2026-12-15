@@ -1,7 +1,6 @@
 // Research-mode task definitions — see the requirements PDF, §3「課題設
-// 定に持たせる項目」/ §8「2. まとまりの定義」. Each task is pure data: no
-// task count or numeric value is hardcoded into research-task-engine.js
-// itself, matching "数値や課題数をプログラム内へ固定しない".
+// 定に持たせる項目」/ §8「2. まとまりの定義」, and the "クエスト" plan
+// (counting → addition → subtraction → multiplication-via-addition).
 //
 // Zone rects are fractions of the analysis frame (left/top/width/height,
 // 0–1), the same convention app.js's own COUNT_ZONE_LEFT/RIGHT already
@@ -9,31 +8,94 @@
 // is, per the PDF's initial-implementation proposal, a pre-defined board
 // region counted independently, not an inferred freeform cluster.
 //
-// This is a starter set for wiring/verification, not the production task
-// set — the PDF itself lists 学習内容 (task count, order, values) as still
-// undecided (§8-3).
+// Each zone now carries its own `target` count (not one count shared by
+// every zone), which is what lets the same generic success rule —
+// "every zone's confirmed count equals its own target" — cover counting
+// (1 zone), addition/subtraction (2 zones, different targets each) and
+// multiplication-via-addition (N zones, the same target) without any
+// per-type branching in research-task-engine.js's confirmPlacement().
+//
+// `resultText(counts)` is the one place that *does* vary per task: the
+// sentence shown to the child once the placement matches. Multiplication
+// is deliberately framed as repeated addition first ("2こ+2こ+2こ=6こ"),
+// with "×" only ever a small, secondary aside — per the research
+// requirements' own §1 "確定事項": multiplication-table/symbol mastery is
+// not a goal here, quantity-relationship understanding is.
+//
+// This is a starter quest, not the production task set — the PDF itself
+// lists 学習内容 (task count, order, exact values) as still undecided
+// (§8-3). Subtraction here is deliberately simplified to "place the
+// remainder in one zone and what was taken away in another" — a live
+// "move blocks out of a pile" animation/state (mirroring app.js's own
+// subtractLockedStart) is not implemented; the PDF itself lists the
+// subtraction procedure as still undecided too (§8-3/§3).
 const TASK_DEFINITIONS = [
   {
-    id: 'grouping-3x4',
+    id: 'quest-1-counting',
     version: 1,
-    type: 'grouping', // 1つ分の個数 × まとまりの数
-    unitCount: 3,      // 1つ分の個数
-    groupCount: 4,     // まとまりの数
-    instructionText: '3こずつの まとまりを 4つ つくろう',
-    // Four equal zones in a row, landscape-first like the rest of the app.
+    type: 'counting',
+    instructionText: '青いキューブを 4こ おいてね',
     zones: [
-      { id: 'g1', rect: { left: 0.04, top: 0.18, width: 0.19, height: 0.55 } },
-      { id: 'g2', rect: { left: 0.27, top: 0.18, width: 0.19, height: 0.55 } },
-      { id: 'g3', rect: { left: 0.50, top: 0.18, width: 0.19, height: 0.55 } },
-      { id: 'g4', rect: { left: 0.73, top: 0.18, width: 0.19, height: 0.55 } }
+      { id: 'a', rect: { left: 0.38, top: 0.16, width: 0.24, height: 0.60 }, target: 4 }
     ],
-    // A fixed, ordered sequence — the facilitator advances through it, but
-    // never improvises content, per "実施者の任意判断だけで支援量が変わら
-    // ない運用にする". Automatic trigger conditions (e.g. after N retries)
-    // are not implemented yet; see HISTORY/plan notes.
-    hints: [
-      'ひとつの まとまりに 3こ あるか かぞえてみよう',
-      '4つの まとまりが できているか みてみよう'
-    ]
+    resultText: () => '4こ あったね！',
+    hints: ['ひとつずつ ゆっくり おいてみよう']
+  },
+  {
+    id: 'quest-2-addition',
+    version: 1,
+    type: 'addition',
+    instructionText: 'ひだりに 2こ、みぎに 3こ おいてね',
+    zones: [
+      { id: 'a', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.60 }, target: 2 },
+      { id: 'b', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.60 }, target: 3 }
+    ],
+    resultText: counts => `${counts[0]}こと${counts[1]}こで、あわせて${counts[0] + counts[1]}こ`,
+    hints: ['ひだりのばしょに2こ、みぎのばしょに3こだよ', 'かずが あっているか かぞえてみよう']
+  },
+  {
+    id: 'quest-3-subtraction',
+    version: 1,
+    type: 'subtraction',
+    instructionText: '5こから 2こ とったよ。のこりのばしょに3こ、とったばしょに2こ おいてね',
+    zones: [
+      { id: 'remain', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.60 }, target: 3 },
+      { id: 'taken', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.60 }, target: 2 }
+    ],
+    resultText: counts => `5こから${counts[1]}こ とったら、のこりは${counts[0]}こ`,
+    hints: ['「のこり」と「とった」のばしょをまちがえないようにしよう', 'あわせて5こになっているか たしかめよう']
+  },
+  {
+    id: 'quest-4-multiplication',
+    version: 1,
+    type: 'multiplication',
+    instructionText: '2こずつの まとまりを 3つ つくろう',
+    zones: [
+      { id: 'g1', rect: { left: 0.06, top: 0.18, width: 0.24, height: 0.55 }, target: 2 },
+      { id: 'g2', rect: { left: 0.38, top: 0.18, width: 0.24, height: 0.55 }, target: 2 },
+      { id: 'g3', rect: { left: 0.70, top: 0.18, width: 0.24, height: 0.55 }, target: 2 }
+    ],
+    resultText: counts => {
+      const total = counts.reduce((a, b) => a + b, 0);
+      return `${counts.join('こ＋')}こ＝${total}こ（${counts.length}×${counts[0]}と おなじだよ）`;
+    },
+    hints: ['ひとつの まとまりに 2こ あるか かぞえてみよう', '3つの まとまりが できているか みてみよう']
+  },
+  {
+    id: 'quest-5-multiplication-2',
+    version: 1,
+    type: 'multiplication',
+    instructionText: '3こずつの まとまりを 4つ つくろう',
+    zones: [
+      { id: 'g1', rect: { left: 0.04, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
+      { id: 'g2', rect: { left: 0.27, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
+      { id: 'g3', rect: { left: 0.50, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
+      { id: 'g4', rect: { left: 0.73, top: 0.18, width: 0.19, height: 0.55 }, target: 3 }
+    ],
+    resultText: counts => {
+      const total = counts.reduce((a, b) => a + b, 0);
+      return `${counts.join('こ＋')}こ＝${total}こ（${counts.length}×${counts[0]}と おなじだよ）`;
+    },
+    hints: ['ひとつの まとまりに 3こ あるか かぞえてみよう', '4つの まとまりが できているか みてみよう']
   }
 ];

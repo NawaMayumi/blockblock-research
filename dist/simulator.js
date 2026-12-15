@@ -140,7 +140,7 @@
   setInterval(draw, 200);
 
   const stream = canvas.captureStream(15);
-  iframe.addEventListener('load', () => {
+  function attachToIframe() {
     const win = iframe.contentWindow;
     const tryAttach = () => {
       if (typeof win.attachStream === 'function') {
@@ -150,5 +150,24 @@
       }
     };
     tryAttach();
-  });
+  }
+  // The iframe can finish loading (and fire its own 'load' event) before
+  // this script even reaches this line — a fast/cached load easily beats
+  // a <script> tag placed after the <iframe> in the markup, in which case
+  // addEventListener('load', ...) alone would silently miss the event
+  // forever, leaving the real app stuck on "start the camera". Checking
+  // readyState covers that race; the listener still covers the normal
+  // case where the iframe hasn't finished yet.
+  try {
+    if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
+      attachToIframe();
+    } else {
+      iframe.addEventListener('load', attachToIframe);
+    }
+  } catch (e) {
+    // Cross-origin access would throw here, but this iframe is always
+    // same-origin (same site) — falling back to the load listener is
+    // still safe if that assumption is ever wrong.
+    iframe.addEventListener('load', attachToIframe);
+  }
 })();

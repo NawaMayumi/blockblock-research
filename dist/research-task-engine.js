@@ -23,6 +23,7 @@
 
   const researchCanvas = document.querySelector('#researchCanvas');
   const researchCtx = researchCanvas.getContext('2d', { willReadFrequently: true });
+  const heatmap = createBlueHeatmap();
   const childInstructionEl = document.querySelector('#researchChildInstruction');
   const childStatusEl = document.querySelector('#researchChildStatus');
   const childHintEl = document.querySelector('#researchChildHint');
@@ -441,6 +442,7 @@
       lastAnalysisTime = timestamp;
       const imageData = researchCtx.getImageData(0, 0, w, h);
       const opts = baseDetectionOptions();
+      if (heatmapEnabled()) heatmap.update(imageData, w, h, opts);
       lastReading = currentTask.zones.map((zone, i) => {
         const region = fracToRegion(zone.rect, w, h);
         const raw = detectBlueCubes(imageData, w, h, Object.assign({ region }, opts));
@@ -458,6 +460,7 @@
     const state = placementResult || freshState;
     renderFacilitatorPanel(state, deviceFault);
     renderChildPanel(deviceFault ? 'fault' : state);
+    if (heatmapEnabled()) heatmap.draw(researchCtx, w, h);
     drawZones(w, h);
 
     if (deviceFault && !lastLoggedFault) {

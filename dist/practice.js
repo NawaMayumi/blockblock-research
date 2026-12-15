@@ -216,6 +216,7 @@
   // built on a scratch canvas and composited back with drawImage — which
   // does respect alpha — to avoid erasing the video frame under
   // non-blue pixels.
+  const heatmap = createBlueHeatmap();
   const debugMaskCanvas = document.createElement('canvas');
   const debugMaskCtx = debugMaskCanvas.getContext('2d');
   function drawDebugMask(imageData, width, height, opts) {
@@ -225,7 +226,7 @@
     }
     const overlay = debugMaskCtx.createImageData(width, height);
     for (let p = 0, i = 0; p < width * height; p++, i += 4) {
-      const isBlue = bluePixel(imageData.data[i], imageData.data[i + 1], imageData.data[i + 2], opts.strength);
+      const isBlue = bluePixel(imageData.data[i], imageData.data[i + 1], imageData.data[i + 2], opts.strength, opts.minSaturation);
       if (isBlue) {
         overlay.data[i] = 0; overlay.data[i + 1] = 180; overlay.data[i + 2] = 255; overlay.data[i + 3] = 160;
       }
@@ -256,7 +257,8 @@
     const t0 = performance.now();
     const region = regionForFrame(width, height);
     const imageData = practiceCtx.getImageData(0, 0, width, height);
-    if (blueDebugOverlayInput.checked) drawDebugMask(imageData, width, height, detectionOptions());
+    if (heatmapEnabled()) heatmap.update(imageData, width, height, detectionOptions());
+    else if (blueDebugOverlayInput.checked) drawDebugMask(imageData, width, height, detectionOptions());
     lastReading = detectBlueCubes(imageData, width, height, Object.assign({ region }, detectionOptions()));
     lastStabilized = cubeStabilizer.tick(performance.now(), lastReading);
     lastFrameMs = performance.now() - t0;
@@ -315,6 +317,9 @@
       lastPracticeAnalysisTime = timestamp;
       region = runAnalysis(w, h);
     }
+    // After analysis, never before: the analysis reads pixels back from this
+    // same canvas, and the heatmap tint must not be mistaken for the scene.
+    if (heatmapEnabled()) heatmap.draw(practiceCtx, w, h);
     drawOverlay(w, h, region);
   }
 

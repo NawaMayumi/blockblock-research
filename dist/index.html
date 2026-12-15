@@ -252,6 +252,10 @@
         <button id="modeImageButton" type="button" class="secondary" role="tab" aria-selected="false">🖼️ 写真でテスト</button>
       </div>
       <label class="switch-row">
+        <span>検出ヒートマップを表示（開発用：青らしさを色で表示）</span>
+        <input id="heatmapEnabled" type="checkbox" checked />
+      </label>
+      <label class="switch-row">
         <span>ライト（暗い部屋で役立ちます）</span>
         <input id="torchEnabled" type="checkbox" />
       </label>
@@ -451,6 +455,7 @@
   <script src="./app.js"></script>
   <script src="./edge-detect.js"></script>
   <script src="./blue-detect.js"></script>
+  <script src="./heatmap.js"></script>
   <script src="./cube-stabilizer.js"></script>
   <script src="./cube-logger.js"></script>
   <script src="./practice.js"></script>

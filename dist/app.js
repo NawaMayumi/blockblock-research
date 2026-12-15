@@ -2274,6 +2274,10 @@ function maybeCreditCelebrationScore(now) {
   }
 }
 
+// heatmap.js loads after this file, so the instance is made on first use.
+let blueHeatmap = null;
+function getBlueHeatmap() { return blueHeatmap || (blueHeatmap = createBlueHeatmap()); }
+
 function cameraTick(timestamp) {
   if (!cameraActive) return;
   const scale = Math.min(1, 1100 / video.videoWidth);
@@ -2285,7 +2289,12 @@ function cameraTick(timestamp) {
   if (timestamp - lastAnalysisTime >= ANALYSIS_INTERVAL_MS) {
     lastAnalysisTime = timestamp;
     processCameraTick(timestamp);
+    // Read pixels before anything below tints the canvas.
+    if (heatmapEnabled() && useBlueBlocksInput.checked) {
+      getBlueHeatmap().update(ctx.getImageData(0, 0, canvas.width, canvas.height), canvas.width, canvas.height, blueDetectionOptsFromSliders());
+    }
   }
+  if (heatmapEnabled() && useBlueBlocksInput.checked) getBlueHeatmap().draw(ctx, canvas.width, canvas.height);
 
   if (debugModeInput.checked && debugCanvas.width === canvas.width && debugCanvas.height === canvas.height) {
     ctx.drawImage(debugCanvas, 0, 0);

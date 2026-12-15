@@ -52,13 +52,24 @@
     #stage[data-research="on"] .hud-readout { display: none; }
     #researchChildPanel {
       position: absolute; left: 0; right: 0; top: 64px; bottom: 0; z-index: 12;
-      display: none; flex-direction: column; align-items: center; justify-content: flex-start;
-      gap: 10px; padding: 16px; text-align: center; pointer-events: none;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; padding: 16px; text-align: center; pointer-events: none;
     }
     #stage[data-research="on"] #researchChildPanel { display: flex; }
+    /* "クエスト" progress + instruction, grouped as one unmissable card in
+       the middle of the screen — the previous version used a tiny
+       .hud-sub label for the step count, which read as near-invisible
+       against a camera feed; this is the deliberately loud version. */
+    #researchChildQuestCard { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #researchChildQuestProgress {
+      margin: 0; background: #ffb020; color: #3a2400; font-weight: 800;
+      font-size: 1.05rem; padding: 5px 18px; border-radius: 999px; letter-spacing: .02em;
+      box-shadow: 0 2px 10px rgba(0,0,0,.25);
+    }
     #researchChildInstruction {
-      margin: 0; background: rgba(17,24,20,.7); color: #fff; font-weight: 800;
-      font-size: 1.3rem; padding: 10px 18px; border-radius: 14px; backdrop-filter: blur(6px);
+      margin: 0; background: rgba(17,24,20,.78); color: #fff; font-weight: 800;
+      font-size: 1.45rem; line-height: 1.35; padding: 14px 22px; border-radius: 16px;
+      backdrop-filter: blur(6px); max-width: min(86vw, 520px);
     }
     #researchChildStatus { margin: 0; color: #fff; font-size: .95rem; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
     #researchChildHint, #researchChildResult {
@@ -195,8 +206,10 @@
          break and abort are all facilitator actions in the settings
          drawer (see below), per the requirements doc §4. -->
     <div id="researchChildPanel" aria-hidden="true">
-      <p id="researchChildQuestProgress" class="hud-sub" style="text-align:center;"></p>
-      <p id="researchChildInstruction"></p>
+      <div id="researchChildQuestCard">
+        <p id="researchChildQuestProgress"></p>
+        <p id="researchChildInstruction"></p>
+      </div>
       <p id="researchChildStatus"></p>
       <p id="researchChildHint" class="hidden"></p>
       <p id="researchChildResult" class="hidden"></p>

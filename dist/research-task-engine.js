@@ -45,10 +45,12 @@
   const minAreaInput = document.querySelector('#researchBlueMinArea');
   const bridgeInput = document.querySelector('#researchBlueBridge');
   const squareToleranceInput = document.querySelector('#researchSquareTolerance');
+  const saturationInput = document.querySelector('#researchSaturation');
   const strengthOutput = document.querySelector('#researchBlueStrengthOutput');
   const minAreaOutput = document.querySelector('#researchBlueMinAreaOutput');
   const bridgeOutput = document.querySelector('#researchBlueBridgeOutput');
   const squareToleranceOutput = document.querySelector('#researchSquareToleranceOutput');
+  const saturationOutput = document.querySelector('#researchSaturationOutput');
   const calibrateButton = document.querySelector('#researchCalibrateButton');
   const calibrateOutput = document.querySelector('#researchCalibrateOutput');
 
@@ -79,8 +81,9 @@
     minAreaOutput.value = `${(Number(minAreaInput.value) / 1000).toFixed(3)}%`;
     bridgeOutput.value = bridgeInput.value;
     squareToleranceOutput.value = (Number(squareToleranceInput.value) / 100).toFixed(2);
+    saturationOutput.value = (Number(saturationInput.value) / 100).toFixed(2);
   }
-  [strengthInput, minAreaInput, bridgeInput, squareToleranceInput].forEach(el =>
+  [strengthInput, minAreaInput, bridgeInput, squareToleranceInput, saturationInput].forEach(el =>
     el.addEventListener('input', updateDevLabels));
   updateDevLabels();
 
@@ -90,7 +93,8 @@
       minAreaFraction: Number(minAreaInput.value) / 100000,
       bridgeRadius: Number(bridgeInput.value),
       unitArea,
-      squareAspectTolerance: Number(squareToleranceInput.value) / 100
+      squareAspectTolerance: Number(squareToleranceInput.value) / 100,
+      minSaturation: Number(saturationInput.value) / 100
     };
   }
 
@@ -109,6 +113,7 @@
       minAreaFraction: Number(minAreaInput.value) / 100000,
       bridgeRadius: Number(bridgeInput.value),
       squareAspectTolerance: Number(squareToleranceInput.value) / 100,
+      minSaturation: Number(saturationInput.value) / 100,
       unitArea
     };
   }

@@ -20,6 +20,8 @@
   const useEdgeSplitInput = document.querySelector('#useEdgeSplit');
   const squareToleranceInput = document.querySelector('#squareTolerance');
   const squareToleranceOutput = document.querySelector('#squareToleranceOutput');
+  const saturationInput = document.querySelector('#saturation');
+  const saturationOutput = document.querySelector('#saturationOutput');
   const calibrateButton = document.querySelector('#calibrateButton');
   const calibrateOutput = document.querySelector('#calibrateOutput');
 
@@ -48,8 +50,9 @@
     minAreaOutput.value = `${(Number(minAreaInput.value) / 1000).toFixed(3)}%`;
     bridgeOutput.value = bridgeInput.value;
     squareToleranceOutput.value = (Number(squareToleranceInput.value) / 100).toFixed(2);
+    saturationOutput.value = (Number(saturationInput.value) / 100).toFixed(2);
   }
-  [strengthInput, minAreaInput, bridgeInput, squareToleranceInput].forEach(el => el.addEventListener('input', () => {
+  [strengthInput, minAreaInput, bridgeInput, squareToleranceInput, saturationInput].forEach(el => el.addEventListener('input', () => {
     updateLabels();
     if (sourceImage) analyzeStill();
   }));
@@ -64,7 +67,8 @@
       unitArea,
       region: null,
       useEdgeSplit: useEdgeSplitInput.checked,
-      squareAspectTolerance: Number(squareToleranceInput.value) / 100
+      squareAspectTolerance: Number(squareToleranceInput.value) / 100,
+      minSaturation: Number(saturationInput.value) / 100
     };
   }
 

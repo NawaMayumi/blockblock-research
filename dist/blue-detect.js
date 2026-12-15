@@ -14,11 +14,20 @@
 // Mirrors redPixel()'s shape but for a blue cube face against a white/grey
 // board: blue channel must clearly lead both red and green, with enough
 // saturation to reject neutral grey/white (which has near-equal R/G/B).
-function bluePixel(r, g, b, strength) {
+//
+// minSaturation is deliberately a parameter, not a fixed constant: a cube's
+// top face often catches more ambient light than its front face and reads
+// as a washed-out, lower-saturation version of the same blue (seen e.g. on
+// cubes with a black-tape border, where that lighter top-face strip can
+// bridge otherwise-separate cube blobs into one shape detectTouchingGrid/
+// detectTouchingGridByEdges then can't cleanly split). Raising this value
+// excludes that kind of glare without touching the b-r/b-g dominance check
+// that does the actual "is this blue at all" work.
+function bluePixel(r, g, b, strength, minSaturation) {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const saturation = max === 0 ? 0 : (max - min) / max;
-  return b > 40 && saturation > 0.12 &&
+  return b > 40 && saturation > minSaturation &&
     b - r > strength && b - g > strength * 0.7;
 }
 
@@ -97,7 +106,7 @@ function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspe
 function detectBlueCubes(imageData, width, height, opts) {
   const {
     strength, minAreaFraction, bridgeRadius, unitArea, region, useEdgeSplit = true,
-    squareAspectTolerance = 1.35
+    squareAspectTolerance = 1.35, minSaturation = 0.12
   } = opts;
   const mask = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
@@ -105,7 +114,7 @@ function detectBlueCubes(imageData, width, height, opts) {
       const x = p % width, y = (p / width) | 0;
       if (x < region.x0 || x >= region.x1 || y < region.y0 || y >= region.y1) continue;
     }
-    mask[p] = bluePixel(imageData.data[i], imageData.data[i + 1], imageData.data[i + 2], strength) ? 1 : 0;
+    mask[p] = bluePixel(imageData.data[i], imageData.data[i + 1], imageData.data[i + 2], strength, minSaturation) ? 1 : 0;
   }
   const joined = dilate(mask, width, height, bridgeRadius);
   const blobs = components(joined, mask, width, height, minAreaFraction);

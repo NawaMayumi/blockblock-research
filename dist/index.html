@@ -296,6 +296,10 @@
         <span>正方形とみなす許容度 <output id="researchSquareToleranceOutput">1.35</output></span>
         <input id="researchSquareTolerance" type="range" min="110" max="200" step="5" value="135" />
       </label>
+      <label>
+        <span>彩度のしきい値 <output id="researchSaturationOutput">0.22</output></span>
+        <input id="researchSaturation" type="range" min="0" max="50" step="2" value="22" />
+      </label>
       <button id="researchCalibrateButton" type="button" class="secondary drawer-full-button">📏 1個だけ置いてキャリブレーション</button>
       <p id="researchCalibrateOutput" class="drawer-note">未登録</p>
     </section>
@@ -371,6 +375,11 @@
         <input id="blueSquareTolerance" type="range" min="110" max="200" step="5" value="135" />
       </label>
       <p class="drawer-note">キューブは真上から見るとほぼ正方形になります。これより細長い塊は、キューブ1個ではなく複数個が接触していると判断します。</p>
+      <label>
+        <span>彩度のしきい値 <output id="blueSaturationOutput">0.22</output></span>
+        <input id="blueSaturation" type="range" min="0" max="50" step="2" value="22" />
+      </label>
+      <p class="drawer-note">キューブの面によっては光の反射で薄い色に写り、別の面どうしがつながって誤認識されることがあります。この値を上げるとそうした薄い色を「青」と判定しにくくなります。</p>
       <label>
         <span>安定化時間(ms) <output id="blueStabilizeOutput">1000</output></span>
         <input id="blueStabilizeMs" type="range" min="500" max="2000" step="100" value="1000" />

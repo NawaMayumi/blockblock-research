@@ -222,16 +222,38 @@
     }
   }
 
+  function drawPill(text, x, y, fontPx, bg, fg) {
+    researchCtx.font = `800 ${fontPx}px sans-serif`;
+    researchCtx.textBaseline = 'middle';
+    const padX = fontPx * 0.6, h = fontPx * 1.7;
+    const w = researchCtx.measureText(text).width + padX * 2;
+    researchCtx.fillStyle = bg;
+    researchCtx.beginPath();
+    researchCtx.roundRect(x, y, w, h, h / 2);
+    researchCtx.fill();
+    researchCtx.fillStyle = fg;
+    researchCtx.fillText(text, x + padX, y + h / 2);
+  }
+
   function drawZones(width, height) {
-    researchCtx.lineWidth = Math.max(2, width / 300);
+    researchCtx.lineWidth = Math.max(3, width / 260);
+    const fontPx = Math.max(14, width / 54);
     currentTask.zones.forEach((zone, i) => {
       const r = fracToRegion(zone.rect, width, height);
       const z = zoneReadings[i];
-      researchCtx.strokeStyle = z.displayState === 'confirmed' ? '#00e278'
+      const color = z.displayState === 'confirmed' ? '#00e278'
         : z.displayState === 'indeterminate' ? '#ffb020'
         : z.displayState === 'moving' ? '#3ba0ff'
-        : 'rgba(255,255,255,.5)';
+        : 'rgba(255,255,255,.7)';
+      researchCtx.strokeStyle = color;
+      researchCtx.setLineDash(z.displayState === 'confirmed' ? [] : [12, 8]);
       researchCtx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+      researchCtx.setLineDash([]);
+      // Zone name + how many belong here, so it's obvious where to put what.
+      drawPill(`${zone.label || ''} ${zone.target}こ`.trim(), r.x0 + fontPx * 0.4, r.y0 + fontPx * 0.4, fontPx, 'rgba(17,24,20,.82)', '#fff');
+      const have = z.displayState === 'confirmed' ? z.count : 0;
+      const ok = z.displayState === 'confirmed' && z.count === zone.target;
+      drawPill(`いま ${have}こ`, r.x0 + fontPx * 0.4, r.y1 - fontPx * 2.1, fontPx * 0.9, ok ? '#00c46a' : 'rgba(255,255,255,.88)', ok ? '#fff' : '#16281f');
     });
   }
 

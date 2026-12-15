@@ -52,12 +52,12 @@
     #stage[data-research="on"] .hud-readout { display: none; }
     #researchChildPanel {
       position: absolute; left: 0; right: 0; top: 64px; bottom: 0; z-index: 12;
-      display: none; flex-direction: column; align-items: center; justify-content: center;
-      gap: 12px; padding: 16px; text-align: center; pointer-events: none;
+      display: none; flex-direction: column; align-items: center; justify-content: flex-end;
+      gap: 8px; padding: 12px 16px 14px; text-align: center; pointer-events: none;
     }
     #stage[data-research="on"] #researchChildPanel { display: flex; }
-    /* "クエスト" progress + instruction, grouped as one unmissable card in
-       the middle of the screen — the previous version used a tiny
+    /* "クエスト" progress + instruction, grouped as one unmissable card at
+       the bottom-centre, below the placement zones so it never covers cubes — the previous version used a tiny
        .hud-sub label for the step count, which read as near-invisible
        against a camera feed; this is the deliberately loud version. */
     #researchChildQuestCard { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -68,8 +68,8 @@
     }
     #researchChildInstruction {
       margin: 0; background: rgba(17,24,20,.78); color: #fff; font-weight: 800;
-      font-size: 1.45rem; line-height: 1.35; padding: 14px 22px; border-radius: 16px;
-      backdrop-filter: blur(6px); max-width: min(86vw, 520px);
+      font-size: 1.2rem; line-height: 1.3; padding: 10px 18px; border-radius: 14px;
+      backdrop-filter: blur(6px); max-width: min(90vw, 640px);
     }
     #researchChildStatus { margin: 0; color: #fff; font-size: .95rem; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
     #researchChildHint, #researchChildResult {
@@ -352,6 +352,11 @@
         <span>黄色いマーカー（テープ）を使う</span>
         <input id="useMarkers" type="checkbox" checked />
       </label>
+      <label class="switch-row">
+        <span>青いキューブで数える（掛け算・足し算・引き算のブロック数も対象）</span>
+        <input id="useBlueBlocks" type="checkbox" checked />
+      </label>
+      <p class="drawer-note">オンの間は、掛け算・足し算・引き算のブロック数（こたえの数字ブロックは対象外）も、下の「青いキューブ検知」のしきい値を使って青いキューブで数えます。オフにすると元の赤ブロック＋黄色マーカー検知に戻ります。</p>
     </section>
 
     <section class="controls">
@@ -374,7 +379,7 @@
 
     <section class="controls">
       <div class="section-title"><h2>青いキューブ検知（開発者向け・練習モード）</h2></div>
-      <p class="drawer-note">既存の赤ブロック検知・数字ブロックのこたえ入力・掛け算/足し算/引き算には影響しません。🔢タブの「個数を置く」練習モード専用の設定です。</p>
+      <p class="drawer-note">数字ブロックのこたえ入力には影響しません。🔢タブの「個数を置く」練習モードに加えて、上の「検知の調整」で「青いキューブで数える」がオンの間は掛け算・足し算・引き算のブロック数にも、ここの設定が使われます。</p>
       <label>
         <span>青感度 <output id="blueStrengthOutput">25</output></span>
         <input id="blueStrength" type="range" min="0" max="45" value="25" />

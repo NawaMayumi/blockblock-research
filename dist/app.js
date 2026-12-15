@@ -39,6 +39,7 @@ const cardContrastInput = document.querySelector('#cardContrast');
 const cardContrastOutput = document.querySelector('#cardContrastOutput');
 const debugModeInput = document.querySelector('#debugMode');
 const useMarkersInput = document.querySelector('#useMarkers');
+const useBlueBlocksInput = document.querySelector('#useBlueBlocks');
 const mascotEl = document.querySelector('#mascot');
 const mascotFaceEl = document.querySelector('#mascotFace');
 const scoreHud = document.querySelector('#scoreHud');
@@ -447,8 +448,44 @@ function detectMarkedBlocks(frame, strength) {
   );
 }
 
+// Reads the same blue-cube tuning sliders practice mode's own blue
+// detection uses (#blueStrength etc.) so there's one set of blue-detection
+// knobs, not a second copy just for ×/＋/−. detectBlueCubes' boxes are
+// built by the same components() every red/marker blob uses, so the shape
+// (x,y,w,h,cx,cy,aspect) already matches what every downstream consumer
+// here (inferGrid, zone filtering, stabilizers, overlay drawing) expects —
+// no changes needed anywhere else for this to drop in as a counting source.
+function blueDetectionOptsFromSliders() {
+  return {
+    strength: Number(document.querySelector('#blueStrength').value),
+    minAreaFraction: Number(document.querySelector('#blueMinArea').value) / 100000,
+    bridgeRadius: Number(document.querySelector('#blueBridge').value),
+    squareAspectTolerance: Number(document.querySelector('#blueSquareTolerance').value) / 100,
+    minSaturation: Number(document.querySelector('#blueSaturation').value) / 100
+  };
+}
+
+function detectBlueCountingBlocks(frame) {
+  const result = detectBlueCubes(frame, frame.width, frame.height, blueDetectionOptsFromSliders());
+  return result.boxes || [];
+}
+
+// Dispatches the counting-zone detector used throughout ×/＋/− (and
+// multiplication's own grid) between the original marker/red-block
+// detector and blue-cube detection, gated by the "青いキューブで数える"
+// toggle — independent of useMarkers, since blue cubes have no yellow-dot
+// marker to look for in the first place.
+function detectCountingBlocks(frame, strength) {
+  return useBlueBlocksInput.checked ? detectBlueCountingBlocks(frame) : detectMarkedBlocks(frame, strength);
+}
+
 function runDetection(width, height, strength, minAreaFraction, bridgeRadius, frame, useMarkers) {
   const imageData = frame || ctx.getImageData(0, 0, width, height);
+
+  if (useBlueBlocksInput.checked) {
+    const boxes = detectBlueCountingBlocks(imageData);
+    return { boxes, grid: inferGrid(boxes) };
+  }
 
   if (useMarkers) {
     const markers = detectMarkedBlocks(imageData, strength);
@@ -516,7 +553,7 @@ function boxCenterInZone(box, zone) {
 }
 
 function detectCountZones(frame, strength) {
-  const markers = detectMarkedBlocks(frame, strength);
+  const markers = detectCountingBlocks(frame, strength);
   const leftZone = fracRect(COUNT_ZONE_LEFT), rightZone = fracRect(COUNT_ZONE_RIGHT);
   const answerZone = fracRect(ANSWER_ZONE_ADDSUB);
   return {
@@ -1995,7 +2032,7 @@ function processSubtractTick(now, frame, strength) {
   const takenZone = fracRect(SUBTRACT_TAKEN_ZONE);
   const answerZone = fracRect(SUBTRACT_ANSWER_ZONE);
 
-  const markers = detectMarkedBlocks(frame, strength);
+  const markers = detectCountingBlocks(frame, strength);
   const pileBoxes = markers.filter(b => boxCenterInZone(b, pileZone));
   const takenBoxes = markers.filter(b => boxCenterInZone(b, takenZone));
   lastOverlayBoxes = pileBoxes.concat(takenBoxes);

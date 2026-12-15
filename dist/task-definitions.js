@@ -36,7 +36,7 @@ const TASK_DEFINITIONS = [
     type: 'counting',
     instructionText: '青いキューブを 4こ おいてね',
     zones: [
-      { id: 'a', rect: { left: 0.38, top: 0.16, width: 0.24, height: 0.60 }, target: 4 }
+      { id: 'a', label: 'ここに おく', rect: { left: 0.38, top: 0.16, width: 0.24, height: 0.52 }, target: 4 }
     ],
     resultText: () => '4こ あったね！',
     hints: ['ひとつずつ ゆっくり おいてみよう']
@@ -45,10 +45,10 @@ const TASK_DEFINITIONS = [
     id: 'quest-2-addition',
     version: 1,
     type: 'addition',
-    instructionText: 'ひだりに 2こ、みぎに 3こ おいてね',
+    instructionText: '「ひだり」に 2こ、「みぎ」に 3こ おいてね',
     zones: [
-      { id: 'a', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.60 }, target: 2 },
-      { id: 'b', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.60 }, target: 3 }
+      { id: 'a', label: 'ひだり', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.52 }, target: 2 },
+      { id: 'b', label: 'みぎ', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.52 }, target: 3 }
     ],
     resultText: counts => `${counts[0]}こと${counts[1]}こで、あわせて${counts[0] + counts[1]}こ`,
     hints: ['ひだりのばしょに2こ、みぎのばしょに3こだよ', 'かずが あっているか かぞえてみよう']
@@ -57,10 +57,10 @@ const TASK_DEFINITIONS = [
     id: 'quest-3-subtraction',
     version: 1,
     type: 'subtraction',
-    instructionText: '5こから 2こ とったよ。のこりのばしょに3こ、とったばしょに2こ おいてね',
+    instructionText: '5こから 2こ とったよ。「のこり」に 3こ、「とった」に 2こ おいてね',
     zones: [
-      { id: 'remain', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.60 }, target: 3 },
-      { id: 'taken', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.60 }, target: 2 }
+      { id: 'remain', label: 'のこり', rect: { left: 0.06, top: 0.16, width: 0.26, height: 0.52 }, target: 3 },
+      { id: 'taken', label: 'とった', rect: { left: 0.40, top: 0.16, width: 0.26, height: 0.52 }, target: 2 }
     ],
     resultText: counts => `5こから${counts[1]}こ とったら、のこりは${counts[0]}こ`,
     hints: ['「のこり」と「とった」のばしょをまちがえないようにしよう', 'あわせて5こになっているか たしかめよう']
@@ -71,9 +71,9 @@ const TASK_DEFINITIONS = [
     type: 'multiplication',
     instructionText: '2こずつの まとまりを 3つ つくろう',
     zones: [
-      { id: 'g1', rect: { left: 0.06, top: 0.18, width: 0.24, height: 0.55 }, target: 2 },
-      { id: 'g2', rect: { left: 0.38, top: 0.18, width: 0.24, height: 0.55 }, target: 2 },
-      { id: 'g3', rect: { left: 0.70, top: 0.18, width: 0.24, height: 0.55 }, target: 2 }
+      { id: 'g1', label: 'まとまり①', rect: { left: 0.06, top: 0.16, width: 0.24, height: 0.52 }, target: 2 },
+      { id: 'g2', label: 'まとまり②', rect: { left: 0.38, top: 0.16, width: 0.24, height: 0.52 }, target: 2 },
+      { id: 'g3', label: 'まとまり③', rect: { left: 0.70, top: 0.16, width: 0.24, height: 0.52 }, target: 2 }
     ],
     resultText: counts => {
       const total = counts.reduce((a, b) => a + b, 0);
@@ -87,10 +87,10 @@ const TASK_DEFINITIONS = [
     type: 'multiplication',
     instructionText: '3こずつの まとまりを 4つ つくろう',
     zones: [
-      { id: 'g1', rect: { left: 0.04, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
-      { id: 'g2', rect: { left: 0.27, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
-      { id: 'g3', rect: { left: 0.50, top: 0.18, width: 0.19, height: 0.55 }, target: 3 },
-      { id: 'g4', rect: { left: 0.73, top: 0.18, width: 0.19, height: 0.55 }, target: 3 }
+      { id: 'g1', label: 'まとまり①', rect: { left: 0.04, top: 0.16, width: 0.19, height: 0.52 }, target: 3 },
+      { id: 'g2', label: 'まとまり②', rect: { left: 0.27, top: 0.16, width: 0.19, height: 0.52 }, target: 3 },
+      { id: 'g3', label: 'まとまり③', rect: { left: 0.50, top: 0.16, width: 0.19, height: 0.52 }, target: 3 },
+      { id: 'g4', label: 'まとまり④', rect: { left: 0.73, top: 0.16, width: 0.19, height: 0.52 }, target: 3 }
     ],
     resultText: counts => {
       const total = counts.reduce((a, b) => a + b, 0);

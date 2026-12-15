@@ -24,6 +24,8 @@ const cameraSelect = document.querySelector('#cameraSelect');
 const liveBadge = document.querySelector('#liveBadge');
 const torchStatusEl = document.querySelector('#torchStatus');
 const torchEnabledInput = document.querySelector('#torchEnabled');
+const softLightLevelInput = document.querySelector('#softLightLevel');
+const softLightLevelOutput = document.querySelector('#softLightLevelOutput');
 const video = document.querySelector('#video');
 const cameraMessage = document.querySelector('#cameraMessage');
 const controls = {
@@ -2278,7 +2280,7 @@ function cameraTick(timestamp) {
   const w = Math.round(video.videoWidth * scale);
   const h = Math.round(video.videoHeight * scale);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  drawCameraFrame(ctx, canvas.width, canvas.height);
 
   if (timestamp - lastAnalysisTime >= ANALYSIS_INTERVAL_MS) {
     lastAnalysisTime = timestamp;
@@ -2393,8 +2395,8 @@ function setTorchStatus(state) {
   if (state === 'on') {
     torchStatusEl.textContent = 'ライト ON';
     torchStatusEl.classList.remove('hidden');
-  } else if (state === 'unsupported') {
-    torchStatusEl.textContent = 'このカメラはライトに対応していません';
+  } else if (state === 'soft') {
+    torchStatusEl.textContent = 'このカメラ（iPhoneなど）にはライト機能がないため、代わりに映像を明るくしています。下のスライダーで強さを調整できます。';
     torchStatusEl.classList.remove('hidden');
   } else if (state === 'off') {
     torchStatusEl.textContent = 'ライト OFF';
@@ -2404,23 +2406,56 @@ function setTorchStatus(state) {
   }
 }
 
+// Software stand-in for a torch: many cameras (every iPhone browser, laptop
+// webcams, and any remote/Continuity stream) expose no torch control to a
+// web page at all. For those, "ライト" brightens the picture itself — added
+// on top of every camera frame before it is displayed and analysed, so
+// detection also sees the brighter image. 1 = off.
+let softLightGain = 1;
+let softLightActive = false;
+
+function drawCameraFrame(targetCtx, width, height) {
+  targetCtx.drawImage(video, 0, 0, width, height);
+  if (softLightGain > 1) {
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'lighter';
+    targetCtx.globalAlpha = Math.min(1, softLightGain - 1);
+    targetCtx.drawImage(video, 0, 0, width, height);
+    targetCtx.restore();
+  }
+}
+
+function updateSoftLightLabel() {
+  softLightLevelOutput.value = `${Number(softLightLevelInput.value) / 10}倍`;
+}
+
+function setSoftLight(enabled) {
+  softLightGain = enabled ? Number(softLightLevelInput.value) / 10 : 1;
+  setTorchStatus(enabled ? 'soft' : 'off');
+}
+
 async function applyTorch(stream, enabled) {
   const track = stream && stream.getVideoTracks()[0];
   const capabilities = track && track.getCapabilities ? track.getCapabilities() : null;
   if (!capabilities || !capabilities.torch) {
-    setTorchStatus('unsupported');
+    softLightActive = enabled;
+    setSoftLight(enabled);
     return;
   }
+  softLightActive = false;
+  softLightGain = 1;
   try {
     await track.applyConstraints({ advanced: [{ torch: enabled }] });
     setTorchStatus(enabled ? 'on' : 'off');
   } catch (e) {
-    setTorchStatus('unsupported');
+    softLightActive = enabled;
+    setSoftLight(enabled);
   }
 }
 
 async function enableTorchIfSupported(stream) {
   if (!torchEnabledInput.checked) {
+    softLightGain = 1;
     setTorchStatus('hidden');
     return;
   }
@@ -2507,6 +2542,7 @@ function stopCamera() {
   cardStabilizer.reset();
   liveBadge.classList.add('hidden');
   liveBadge.classList.remove('is-confirmed');
+  softLightGain = 1;
   setTorchStatus('hidden');
   debugInfoEl.classList.add('hidden');
   lastRawFrame = null;
@@ -2657,6 +2693,11 @@ cameraSelect.addEventListener('change', () => {
   startCamera(id);
 });
 cardZoneEnabledInput.addEventListener('change', () => { cardStabilizer.reset(); resetGameLayer(); });
+softLightLevelInput.addEventListener('input', () => {
+  updateSoftLightLabel();
+  if (softLightActive) softLightGain = Number(softLightLevelInput.value) / 10;
+});
+updateSoftLightLabel();
 torchEnabledInput.addEventListener('change', () => {
   if (!cameraActive || !cameraStream) return;
   applyTorch(cameraStream, torchEnabledInput.checked);

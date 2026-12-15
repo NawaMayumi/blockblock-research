@@ -308,7 +308,7 @@
       practiceCanvas.width = w;
       practiceCanvas.height = h;
     }
-    practiceCtx.drawImage(video, 0, 0, w, h);
+    drawCameraFrame(practiceCtx, w, h);
 
     let region = regionForFrame(w, h);
     if (timestamp - lastPracticeAnalysisTime >= PRACTICE_ANALYSIS_INTERVAL_MS) {

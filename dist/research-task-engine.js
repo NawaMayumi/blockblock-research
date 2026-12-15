@@ -416,7 +416,7 @@
       researchCanvas.width = w;
       researchCanvas.height = h;
     }
-    researchCtx.drawImage(video, 0, 0, w, h);
+    drawCameraFrame(researchCtx, w, h);
 
     // Device-fault check: a frame that never advances (local freeze, or a
     // dropped remote-camera.js call leaving the last frame on screen)

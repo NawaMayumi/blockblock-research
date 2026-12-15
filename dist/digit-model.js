@@ -99,11 +99,21 @@
     return out;
   }
 
-  function loadImage(url) {
+  // One retry on a flaky connection (e.g. a weak mobile signal "out and
+  // about") before giving up on this one digit — the retry re-fetches
+  // with a cache-busting query param so a failed request isn't just
+  // replayed from a bad cached response.
+  function loadImage(url, attemptsLeft = 2) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('failed to load ' + url));
+      img.onerror = () => {
+        if (attemptsLeft > 1) {
+          loadImage(`${url}?retry=${attemptsLeft}`, attemptsLeft - 1).then(resolve, reject);
+        } else {
+          reject(new Error('failed to load ' + url));
+        }
+      };
       img.src = url;
     });
   }
@@ -142,10 +152,20 @@
   const readyPromise = (async () => {
     try {
       const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-      const images = await Promise.all(digits.map(d => loadImage(`./digits/digit-${d}.svg`)));
+      // allSettled, not all: one digit's SVG failing to load (a single
+      // flaky request, not a systemic problem) used to take down
+      // recognition for all 10 digits. Each successfully-loaded digit
+      // still builds its own templates and is recognizable on its own —
+      // only a *total* failure (every single one down) is a real,
+      // user-visible problem worth the "⚠️" banner for.
+      const results = await Promise.allSettled(digits.map(d => loadImage(`./digits/digit-${d}.svg`)));
       const templates = [];
-      digits.forEach((digit, idx) => {
-        const img = images[idx];
+      let loadedCount = 0;
+      results.forEach((result, idx) => {
+        if (result.status !== 'fulfilled') return;
+        loadedCount++;
+        const digit = digits[idx];
+        const img = result.value;
         [68, 72, 76].forEach(targetHeight => {
           [-1, 0, 1].forEach(offsetY => {
             [0, -6, 6].forEach(rotationDeg => {
@@ -155,6 +175,11 @@
           });
         });
       });
+      if (loadedCount === 0) throw new Error('no digit templates could be loaded');
+      if (loadedCount < digits.length) {
+        const missing = digits.filter((d, i) => results[i].status !== 'fulfilled');
+        console.warn(`digit-model: only ${loadedCount}/${digits.length} digit templates loaded (missing: ${missing.join(', ')}); those digits will not be recognized until the page is reloaded with a better connection.`);
+      }
       cardTemplates = templates;
       ready = true;
     } catch (e) {

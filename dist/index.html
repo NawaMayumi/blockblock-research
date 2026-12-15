@@ -77,6 +77,13 @@
       background: rgba(255,255,255,.92); color: #16281f;
     }
     #researchChildHint.hidden, #researchChildResult.hidden { display: none; }
+    /* The panel itself is pointer-events:none (camera taps should pass
+       through), so this button row re-enables them just for itself. Hidden
+       entirely when #researchSoloMode is off (restores the original
+       facilitator-only design for the real study). */
+    #researchChildButtons { pointer-events: auto; }
+    #researchChildButtons.hidden { display: none; }
+    #researchChildNextButton.hidden { display: none; }
     #researchZoneStatus { white-space: pre-wrap; font-size: .78rem; color: var(--muted); margin: 4px 0; }
     #researchFacilitatorButtons { display: flex; flex-direction: column; gap: 8px; }
     #researchResumeButton.hidden, #researchBreakButton.hidden { display: none; }
@@ -201,10 +208,13 @@
       </div>
     </div>
 
-    <!-- Research mode: child-facing side only shows instruction / status /
-         hint / result text — no buttons. Placement-confirm, hints, next,
-         break and abort are all facilitator actions in the settings
-         drawer (see below), per the requirements doc §4. -->
+    <!-- Research mode: hints/break/abort stay facilitator-only in the
+         settings drawer (see below), per the requirements doc §4. A
+         confirm/next button pair is ALSO shown directly here, same as
+         practice mode's own できた/次へ, so one person can run the whole
+         quest alone — #researchSoloMode (on by default) controls whether
+         these are visible; turning it off for the real facilitator+child
+         study restores the original facilitator-only design exactly. -->
     <div id="researchChildPanel" aria-hidden="true">
       <div id="researchChildQuestCard">
         <p id="researchChildQuestProgress"></p>
@@ -213,6 +223,10 @@
       <p id="researchChildStatus"></p>
       <p id="researchChildHint" class="hidden"></p>
       <p id="researchChildResult" class="hidden"></p>
+      <div id="researchChildButtons" class="practice-buttons">
+        <button id="researchChildConfirmButton" type="button" class="shutter-button" disabled>できた</button>
+        <button id="researchChildNextButton" type="button" class="secondary hidden">つぎへ</button>
+      </div>
     </div>
   </div>
 
@@ -261,7 +275,12 @@
 
     <section class="controls">
       <div class="section-title"><h2>🔬 研究モード（実施者操作）</h2></div>
-      <p class="drawer-note">🔬タブを開いている間、ここが実施者用の操作画面になります。配置確認・ヒント・次へ・休憩・中止はすべてここから行い、子ども向けの画面（盤面側）には指示文と結果だけを表示します。ログは🔢タブと共通の書き出しボタンから取得できます。</p>
+      <p class="drawer-note">🔬タブを開いている間、ここが実施者用の操作画面になります。配置確認・ヒント・次へ・休憩・中止はすべてここから行えます。ログは🔢タブと共通の書き出しボタンから取得できます。</p>
+      <label class="switch-row">
+        <span>ひとりで試す（盤面側にも「できた」「つぎへ」ボタンを表示）</span>
+        <input id="researchSoloMode" type="checkbox" checked />
+      </label>
+      <p class="drawer-note">実際に実施者・子ども役を分けて研究を行うときはオフにしてください。盤面側は指示文と結果だけの表示に戻り、配置確認・次へは実施者操作のみになります。</p>
       <label>
         <span>研究用ID</span>
         <input id="researchIdInput" type="text" placeholder="例: P001" />

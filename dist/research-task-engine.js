@@ -27,6 +27,10 @@
   const childStatusEl = document.querySelector('#researchChildStatus');
   const childHintEl = document.querySelector('#researchChildHint');
   const childResultEl = document.querySelector('#researchChildResult');
+  const childButtonsEl = document.querySelector('#researchChildButtons');
+  const childConfirmButton = document.querySelector('#researchChildConfirmButton');
+  const childNextButton = document.querySelector('#researchChildNextButton');
+  const soloModeInput = document.querySelector('#researchSoloMode');
 
   const researchIdInput = document.querySelector('#researchIdInput');
   const taskInfoEl = document.querySelector('#researchTaskInfo');
@@ -132,6 +136,9 @@
     childHintEl.classList.add('hidden');
     childResultEl.textContent = '';
     childResultEl.classList.add('hidden');
+    childConfirmButton.classList.remove('hidden');
+    childConfirmButton.disabled = true;
+    childNextButton.classList.add('hidden');
     taskInfoEl.textContent = `課題: ${currentTask.id} (v${currentTask.version} / ${currentTask.type})`;
     const progressText = `クエスト ${taskIndex + 1}/${TASK_DEFINITIONS.length}`;
     questProgressEl.textContent = progressText;
@@ -189,7 +196,12 @@
         : '-';
       return `${zone.id}: ${label}`;
     }).join('\n') + (deviceFaultReason ? `\n⚠️ ${deviceFaultReason}` : '');
-    confirmButton.disabled = !(state === 'checkable' && !onBreak);
+    const canConfirm = state === 'checkable' && !onBreak;
+    confirmButton.disabled = !canConfirm;
+    // Only touches .disabled, never .hidden — which button is actually
+    // SHOWN (配置を確認 vs つぎへ) is decided once, in confirmPlacement()/
+    // loadTask(), not re-decided every frame here.
+    childConfirmButton.disabled = !canConfirm;
   }
 
   function renderChildPanel(state) {
@@ -247,6 +259,8 @@
     if (met) {
       childResultEl.textContent = currentTask.resultText(counts, currentTask);
       childResultEl.classList.remove('hidden');
+      childConfirmButton.classList.add('hidden');
+      childNextButton.classList.remove('hidden');
       if (typeof playCorrectChime === 'function') { try { playCorrectChime(); } catch (e) {} }
     } else {
       childResultEl.classList.add('hidden');
@@ -295,6 +309,16 @@
   confirmButton.addEventListener('click', confirmPlacement);
   hintButton.addEventListener('click', showNextHint);
   nextTaskButton.addEventListener('click', goToNextTask);
+  // Same two actions, available directly on the child-facing screen too —
+  // see #researchSoloMode below for when these are actually shown.
+  childConfirmButton.addEventListener('click', confirmPlacement);
+  childNextButton.addEventListener('click', goToNextTask);
+
+  function syncSoloModeVisibility() {
+    childButtonsEl.classList.toggle('hidden', !soloModeInput.checked);
+  }
+  soloModeInput.addEventListener('change', syncSoloModeVisibility);
+  syncSoloModeVisibility();
   breakButton.addEventListener('click', startBreak);
   resumeButton.addEventListener('click', resumeFromBreak);
   abortButton.addEventListener('click', abortSession);

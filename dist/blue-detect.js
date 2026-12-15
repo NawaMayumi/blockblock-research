@@ -106,7 +106,7 @@ function resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspe
 function detectBlueCubes(imageData, width, height, opts) {
   const {
     strength, minAreaFraction, bridgeRadius, unitArea, region, useEdgeSplit = true,
-    squareAspectTolerance = 1.35, minSaturation = 0.12
+    squareAspectTolerance = 1.35, minSaturation = 0.12, maxBoxAspect = 2.5
   } = opts;
   const mask = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
@@ -131,16 +131,52 @@ function detectBlueCubes(imageData, width, height, opts) {
     ? () => (cachedEdgeMag || (cachedEdgeMag = sobelEdgeMagnitude(imageData, width, height)))
     : null;
 
+  const resolvedList = blobs.map(blob => ({
+    blob,
+    resolved: resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspectTolerance)
+  }));
+
+  // Short sides of blobs already confidently read as one cube: the yardstick
+  // for telling a real cube from a sliver (e.g. a cube's side face seen
+  // edge-on, which is far thinner than any top face in the same frame).
+  const singleShorts = resolvedList
+    .filter(r => !r.resolved.indeterminate && r.resolved.method === 'single')
+    .map(r => Math.min(r.blob.w, r.blob.h))
+    .sort((a, b) => a - b);
+  const typicalShort = singleShorts.length ? singleShorts[singleShorts.length >> 1] : null;
+
   const boxes = [];
   const methods = [];
   let reason = null;
-  for (const blob of blobs) {
-    const resolved = resolveBlob(mask, width, height, blob, unitArea, getEdgeMag, squareAspectTolerance);
+  const isSliverBlob = blob =>
+    typicalShort !== null && longShortRatio(blob) > 3 && Math.min(blob.w, blob.h) < typicalShort * 0.6;
+  const indeterminateReason = '青いキューブが接触していて個数を確定できません。少し離してみてください。';
+  for (const { blob, resolved } of resolvedList) {
     if (resolved.indeterminate) {
-      reason = '青いキューブが接触していて個数を確定できません。少し離してみてください。';
+      if (isSliverBlob(blob)) continue;
+      reason = indeterminateReason;
+      boxes.push(...resolved.boxes);
+      methods.push({ blob, method: resolved.method, count: resolved.boxes.length });
+      continue;
     }
-    boxes.push(...resolved.boxes);
-    methods.push({ blob, method: resolved.method, count: resolved.boxes.length });
+    // A cube's top face is close to square even when viewed at an angle; an
+    // extremely elongated box is a side face or a splitting artifact, not a cube.
+    const kept = resolved.boxes.filter(b => longShortRatio(b) <= maxBoxAspect);
+    if (kept.length < resolved.boxes.length) {
+      if (isSliverBlob(blob)) continue;
+      // Part of a real cluster produced garbage boxes: don't silently
+      // under-count, report it as undeterminable instead.
+      reason = indeterminateReason;
+      boxes.push(blob);
+      methods.push({ blob, method: 'none', count: 1 });
+      continue;
+    }
+    boxes.push(...kept);
+    methods.push({ blob, method: resolved.method, count: kept.length });
+  }
+
+  if (boxes.length === 0 && !reason) {
+    return { status: 'none', count: 0, boxes: [], reason: null };
   }
 
   if (reason) {

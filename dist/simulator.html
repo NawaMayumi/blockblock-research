@@ -35,7 +35,11 @@
       background: #17211b; color: #fff;
     }
     button.primary { background: #2e9e63; border-color: #2e9e63; }
+    button.is-active { background: #3a6fd8; border-color: #3a6fd8; }
     label.switch { display: flex; align-items: center; gap: 6px; font-size: .82rem; }
+    #digitPicker { display: none; gap: 4px; flex-wrap: wrap; }
+    #digitPicker.show { display: flex; }
+    #digitPicker button { width: 30px; padding: 6px 0; }
     .appframe-wrap { flex: 1; min-width: 0; position: relative; }
     iframe { width: 100%; height: 100%; border: 0; display: block; }
   </style>
@@ -49,11 +53,33 @@
     <div class="board-panel">
       <h2>仮想盤面</h2>
       <canvas id="virtualBoard" width="960" height="540"></canvas>
+
+      <p class="note">置くもの：</p>
+      <div class="row" id="objectTypeRow">
+        <button data-type="blue" class="is-active">🟦 青キューブ</button>
+        <button data-type="red">🟥 赤ブロック</button>
+        <button data-type="digit">🔢 数字ブロック</button>
+      </div>
+      <div class="row" id="digitPicker">
+        <span class="note">数字：</span>
+        <button data-digit="0" class="is-active">0</button>
+        <button data-digit="1">1</button>
+        <button data-digit="2">2</button>
+        <button data-digit="3">3</button>
+        <button data-digit="4">4</button>
+        <button data-digit="5">5</button>
+        <button data-digit="6">6</button>
+        <button data-digit="7">7</button>
+        <button data-digit="8">8</button>
+        <button data-digit="9">9</button>
+      </div>
+
       <div class="row">
         <button id="clearButton">🗑 全部消去</button>
         <label class="switch"><input type="checkbox" id="zoneGuideToggle" checked /> 研究モードのゾーン目安を表示</label>
+        <label class="switch"><input type="checkbox" id="addSubZoneGuideToggle" /> 足し算/引き算のゾーン目安を表示</label>
       </div>
-      <p class="note">かんたん配置：</p>
+      <p class="note">青キューブのかんたん配置：</p>
       <div class="row">
         <button data-count="1">1個</button>
         <button data-count="3">3個</button>
@@ -64,7 +90,7 @@
       <div class="row">
         <button id="researchCorrectButton" class="primary">研究課題の正解配置（3個×4ゾーン）</button>
       </div>
-      <p class="note">右のアプリは🔢タブ（個数を置く練習）や🔬タブ（研究モード）を開いて試してください。「📷 カメラを開始」は押す必要がありません — この盤面の映像が自動でカメラ映像として渡されます。</p>
+      <p class="note">右のアプリの×/+/−タブは「🟥赤ブロック」で格子やゾーンに並べ、「🔢数字ブロック」でこたえを入力して試せます。🔢「練習」タブと🔬「研究モード」タブは「🟦青キューブ」を使います。「📷 カメラを開始」は押す必要がありません — この盤面の映像が自動でカメラ映像として渡されます。</p>
     </div>
     <div class="appframe-wrap">
       <iframe id="appFrame" src="./index.html" title="BlockBlock"></iframe>

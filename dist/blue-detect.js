@@ -143,7 +143,11 @@ function detectBlueCubes(imageData, width, height, opts) {
     .filter(r => !r.resolved.indeterminate && r.resolved.method === 'single')
     .map(r => Math.min(r.blob.w, r.blob.h))
     .sort((a, b) => a - b);
-  const typicalShort = singleShorts.length ? singleShorts[singleShorts.length >> 1] : null;
+  // With no confident single cube in view (e.g. only a sliver is left in a
+  // zone), fall back on the calibrated cube size if there is one.
+  const typicalShort = singleShorts.length
+    ? singleShorts[singleShorts.length >> 1]
+    : (unitArea ? Math.sqrt(unitArea) : null);
 
   const boxes = [];
   const methods = [];
@@ -152,6 +156,11 @@ function detectBlueCubes(imageData, width, height, opts) {
     typicalShort !== null && longShortRatio(blob) > 3 && Math.min(blob.w, blob.h) < typicalShort * 0.6;
   const indeterminateReason = '青いキューブが接触していて個数を確定できません。少し離してみてください。';
   for (const { blob, resolved } of resolvedList) {
+    // A cube near the edge of the camera frame shows its side face as a thin
+    // strip. That strip is far narrower than any real cube face, yet a tall
+    // one can still be "split" into several square-ish boxes by the density/
+    // edge splitters, so it has to be rejected BEFORE trusting any split.
+    if (resolved.method !== 'single' && isSliverBlob(blob)) continue;
     if (resolved.indeterminate) {
       if (isSliverBlob(blob)) continue;
       reason = indeterminateReason;

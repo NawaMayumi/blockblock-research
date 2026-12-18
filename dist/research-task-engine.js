@@ -181,9 +181,9 @@
     childResultEl.textContent = '';
     childResultEl.classList.add('hidden');
     const isPlace = currentStep.kind === 'place';
-    // 'できた' only exists for placing blocks; an answer card is judged on its own.
-    childConfirmButton.classList.toggle('hidden', !isPlace);
-    childConfirmButton.disabled = true;
+    // 'できた' is always available (detection is only a bonus, never a gate).
+    childConfirmButton.classList.remove('hidden');
+    childConfirmButton.disabled = false;
     childNextButton.classList.add('hidden');
     nextStepButton.disabled = true;
     nextStepButton.textContent = stepIndex + 1 >= currentTask.steps.length ? '次のクエストへ' : '次のステップへ';
@@ -255,10 +255,10 @@
       zoneStatusEl.textContent = `こたえカード: ${answerReading.sig === '' ? '(なし)' : answerReading.sig === '?' ? '読取中' : answerReading.sig}` +
         `\n正解: ${currentStep.expected}` + (deviceFaultReason ? `\n⚠️ ${deviceFaultReason}` : '');
     }
-    const canConfirm = state === 'checkable' && currentStep.kind === 'place' && !onBreak;
+    const canConfirm = !onBreak && placementResult !== 'met';
     confirmButton.disabled = !canConfirm;
     // Only touches .disabled, never .hidden — which button is actually
-    // SHOWN (配置を確認 vs つぎへ) is decided once, in confirmPlacement()/
+    // SHOWN (配置を確認 vs つぎへ) is decided once, in confirmStep()/
     // loadTask(), not re-decided every frame here.
     childConfirmButton.disabled = !canConfirm;
   }
@@ -273,14 +273,14 @@
       return; // childResultEl already shows the correspondence text
     }
     if (currentStep.kind === 'answer') {
-      childStatusEl.textContent = state === 'fault' ? 'すこし まってね' : answerStatusText;
+      childStatusEl.textContent = state === 'devfault' ? 'すこし まってね' : answerStatusText;
       return;
     }
     switch (state) {
       case 'operating': childStatusEl.textContent = 'ブロックを おいてね'; break;
-      case 'checkable': childStatusEl.textContent = 'かくにん しています…'; break;
-      case 'unmet': childStatusEl.textContent = 'もういちど ならべてみよう'; break;
-      case 'fault': childStatusEl.textContent = 'すこし まってね'; break;
+      case 'checkable':
+      case 'fault': childStatusEl.textContent = 'おいたら 「できた」を おしてね'; break;
+      case 'devfault': childStatusEl.textContent = 'すこし まってね'; break;
       default: childStatusEl.textContent = '';
     }
   }
@@ -398,31 +398,45 @@
 
   // --- Facilitator actions ---------------------------------------------
 
-  // One generic success rule covers every task type: each zone's own
-  // `target` (not one count shared by all zones) must match its confirmed
-  // count. Counting is just the 1-zone case; addition/subtraction are the
-  // 2-zone case with different targets each; multiplication-via-addition
-  // is the N-equal-zones case — same rule, no per-type branching here.
-  // Only `resultText` varies by task, in task-definitions.js itself.
-  function confirmPlacement() {
-    if (currentStep.kind !== 'place') return;
-    const state = mergeState(false);
-    if (state !== 'checkable' || onBreak) return;
-    const counts = zoneReadings.map(z => (z.displayState === 'confirmed' ? z.count : 0));
-    const zones = currentStep.zones;
-    const met = counts.length === zones.length && zones.every((zone, i) => counts[i] === zone.target);
-    placementResult = met ? 'met' : 'unmet';
-    CubeLogger.logEvent('placement_checked', {
-      researchId: researchIdInput.value || null,
-      taskId: currentTask.id,
-      stepIndex,
-      counts,
-      result: placementResult
-    });
-    if (met) {
-      showStepDone(currentStep.resultText(counts, currentTask));
+  // 「できた」(child) / 配置を確認 (facilitator) always counts the step as
+  // done, whatever the camera currently reads. Detection can be wrong or fail
+  // outright (glare, touching cubes, a card it can't decode), and a child
+  // must never be stuck on a step because of that — so pressing the button
+  // means "the blocks (or card) are as asked", and the result sentence is
+  // built from the quest's own targets. The camera's reading is still
+  // logged next to the target, with `matchedDetection`, so the research
+  // data can tell a verified step from a button-only one.
+  function confirmStep() {
+    if (onBreak || placementResult === 'met') return;
+    placementResult = 'met';
+    if (currentStep.kind === 'place') {
+      const zones = currentStep.zones;
+      const detected = zoneReadings.map(z => (z.displayState === 'confirmed' ? z.count : null));
+      const targets = zones.map(z => z.target);
+      CubeLogger.logEvent('placement_checked', {
+        researchId: researchIdInput.value || null,
+        taskId: currentTask.id,
+        stepIndex,
+        counts: detected,
+        targets,
+        matchedDetection: detected.every((c, i) => c === targets[i]),
+        result: 'met',
+        manual: true
+      });
+      showStepDone(currentStep.resultText(targets, currentTask));
     } else {
-      childResultEl.classList.add('hidden');
+      CubeLogger.logEvent('answer_checked', {
+        researchId: researchIdInput.value || null,
+        taskId: currentTask.id,
+        stepIndex,
+        read: answerReading.value,
+        expected: currentStep.expected,
+        matchedDetection: answerReading.value === currentStep.expected,
+        result: 'met',
+        manual: true
+      });
+      answerWrong = false;
+      showStepDone(currentStep.resultText(currentStep.expected, currentTask));
     }
   }
 
@@ -490,12 +504,12 @@
     setResearchActive(false);
   }
 
-  confirmButton.addEventListener('click', confirmPlacement);
+  confirmButton.addEventListener('click', confirmStep);
   hintButton.addEventListener('click', showNextHint);
   nextTaskButton.addEventListener('click', goToNextTask);
   // Same two actions, available directly on the child-facing screen too —
   // see #researchSoloMode below for when these are actually shown.
-  childConfirmButton.addEventListener('click', confirmPlacement);
+  childConfirmButton.addEventListener('click', confirmStep);
   childNextButton.addEventListener('click', advance);
   nextStepButton.addEventListener('click', advance);
 
@@ -626,11 +640,8 @@
     let state;
     if (currentStep.kind === 'place') {
       const freshState = mergeState(!!deviceFault);
-      // A placement result (met/unmet) only holds until something starts
-      // moving again — rearranging the blocks after an "unmet" (or after a
-      // "met" the facilitator hasn't advanced past yet) requires a fresh
-      // 配置を確認, never an implicit carry-over of the old result.
-      if (placementResult && freshState === 'operating') placementResult = null;
+      // 'met' is sticky now: once 「できた」 is pressed the step is done and
+      // the next-step button is showing, whatever the blocks do afterwards.
       state = placementResult || freshState;
     } else {
       state = deviceFault ? 'fault'
@@ -639,7 +650,7 @@
         : 'operating';
     }
     renderFacilitatorPanel(state, deviceFault);
-    renderChildPanel(deviceFault ? 'fault' : state);
+    renderChildPanel(deviceFault ? 'devfault' : state);
     if (heatmapEnabled()) heatmap.draw(researchCtx, w, h);
     drawZones(w, h);
 

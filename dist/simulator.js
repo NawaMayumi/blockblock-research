@@ -87,7 +87,9 @@
         if (t) return t;
       }
     } catch (e) { /* cross-origin would throw; this iframe is same-origin */ }
-    return (typeof TASK_DEFINITIONS !== 'undefined') ? TASK_DEFINITIONS[0] : null;
+    if (typeof TASK_DEFINITIONS === 'undefined') return null;
+    const first = TASK_DEFINITIONS[0].steps[0];
+    return { zones: first.zones, instructionText: first.instruction, answer: null };
   }
 
   function drawZoneGuides(zones, color) {
@@ -160,6 +162,9 @@
           activeTask.zones.map(z => Object.assign({}, z.rect, { label: `${z.id}: ${z.target}こ` })),
           'rgba(0,0,0,.32)'
         );
+        if (activeTask.answer) {
+          drawZoneGuides([Object.assign({}, activeTask.answer.rect, { label: `こたえ: ${activeTask.answer.value}` })], 'rgba(200,120,0,.6)');
+        }
       }
     }
     if (addSubZoneGuideToggle.checked) {
@@ -267,9 +272,16 @@
   function fillZoneWithCubes(zoneRect, count) {
     const zx = zoneRect.left * canvas.width, zy = zoneRect.top * canvas.height;
     const zw = zoneRect.width * canvas.width, zh = zoneRect.height * canvas.height;
+    // A grid (not one row) so larger counts like 5 or 6 stay well apart
+    // even in a narrow zone — never accidentally testing the touching path.
+    const cols = Math.min(count, Math.max(1, Math.floor(zw / (BLUE_SIZE * 2.2))));
+    const rows = Math.ceil(count / cols);
     for (let i = 0; i < count; i++) {
-      const f = count === 1 ? 0.5 : 0.14 + (0.72 * i) / (count - 1);
-      objects.push({ x: zx + f * zw, y: zy + zh / 2, type: 'blue' });
+      const c = i % cols, r = Math.floor(i / cols);
+      const inRow = Math.min(cols, count - r * cols);
+      const x = zx + zw * (c + 1) / (inRow + 1);
+      const y = zy + zh * (r + 1) / (rows + 1);
+      objects.push({ x, y, type: 'blue' });
     }
   }
   researchCorrectButton.addEventListener('click', () => {
@@ -277,6 +289,16 @@
     if (!task) return;
     objects = [];
     task.zones.forEach(zone => fillZoneWithCubes(zone.rect, zone.target));
+    // Answer step: the right answer's digit card(s), one per digit, side by
+    // side in the middle of the answer zone.
+    if (task.answer) {
+      const digits = String(task.answer.value).split('');
+      const r = task.answer.rect;
+      const cx = (r.left + r.width / 2) * canvas.width, cy = (r.top + r.height / 2) * canvas.height;
+      digits.forEach((d, i) => {
+        objects.push({ x: cx + (i - (digits.length - 1) / 2) * DIGIT_SIZE * 1.15, y: cy, type: 'digit', digit: Number(d) });
+      });
+    }
     draw();
   });
   function updateResearchButtonLabel() {

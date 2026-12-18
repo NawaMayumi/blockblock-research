@@ -42,6 +42,7 @@
   const confirmButton = document.querySelector('#researchConfirmButton');
   const hintButton = document.querySelector('#researchHintButton');
   const nextTaskButton = document.querySelector('#researchNextTaskButton');
+  const nextStepButton = document.querySelector('#researchNextStepButton');
   const breakButton = document.querySelector('#researchBreakButton');
   const resumeButton = document.querySelector('#researchResumeButton');
   const abortButton = document.querySelector('#researchAbortButton');
@@ -73,6 +74,20 @@
 
   let taskIndex = 0;
   let currentTask = null;
+  let stepIndex = 0;
+  let currentStep = null;
+  let contextZones = []; // the latest 'place' step's zones — still drawn (faintly) during an 'answer' step
+  // Answer-card judging (only used during 'answer' steps)
+  // Frame-rate independent: the same numeric reading must persist for
+  // ANSWER_STABLE_MS (a brief dropout up to ANSWER_DROPOUT_MS is forgiven).
+  let answerHold = { sig: null, since: 0, lastSeen: 0 };
+  const ANSWER_STABLE_MS = 1200;
+  const ANSWER_DROPOUT_MS = 900;
+  let answerReading = { sig: '', value: null }; // what's currently on the board in the answer zone
+  let answerStatusText = '';
+  let answerWrong = false; // a stable, readable card that isn't the expected answer
+  let answerCards = []; // last frame's detected answer cards [{card:{x,y,w,h}, top:{value}}]
+  let lastAnswerJudged = null;
   let zoneStabilizers = [];
   let zoneReadings = []; // [{displayState,count,reason,liveConfirmed}, ...] from the last tick
   let hintsShown = 0;
@@ -125,33 +140,71 @@
 
   // --- Task lifecycle -------------------------------------------------
 
+  function activeZones() {
+    return currentStep && currentStep.kind === 'place' ? currentStep.zones : [];
+  }
+
   function loadTask(index) {
     taskIndex = ((index % TASK_DEFINITIONS.length) + TASK_DEFINITIONS.length) % TASK_DEFINITIONS.length;
     currentTask = TASK_DEFINITIONS[taskIndex];
-    zoneStabilizers = currentTask.zones.map(() => createCubeStabilizer({ windowMs: 1000, holdMs: 1200, ratio: 0.7 }));
-    zoneReadings = currentTask.zones.map(() => ({ displayState: 'none', count: 0, reason: null, liveConfirmed: false }));
-    hintsShown = 0;
-    placementResult = null;
-    childInstructionEl.textContent = currentTask.instructionText;
-    childHintEl.textContent = '';
-    childHintEl.classList.add('hidden');
-    childResultEl.textContent = '';
-    childResultEl.classList.add('hidden');
-    childConfirmButton.classList.remove('hidden');
-    childConfirmButton.disabled = true;
-    childNextButton.classList.add('hidden');
-    taskInfoEl.textContent = `課題: ${currentTask.id} (v${currentTask.version} / ${currentTask.type})`;
-    const progressText = `クエスト ${taskIndex + 1}/${TASK_DEFINITIONS.length}`;
-    questProgressEl.textContent = progressText;
-    childQuestProgressEl.textContent = progressText;
-    hintButton.disabled = hintsShown >= currentTask.hints.length;
+    contextZones = [];
     CubeLogger.logEvent('task_shown', {
       researchId: researchIdInput.value || null,
       taskId: currentTask.id,
       taskVersion: currentTask.version,
       taskType: currentTask.type,
-      instructionText: currentTask.instructionText,
-      zoneTargets: currentTask.zones.map(z => z.target)
+      stepCount: currentTask.steps.length
+    });
+    loadStep(0);
+  }
+
+  function loadStep(index) {
+    stepIndex = index;
+    currentStep = currentTask.steps[stepIndex];
+    if (currentStep.kind === 'place') {
+      contextZones = currentStep.zones;
+      zoneStabilizers = currentStep.zones.map(() => createCubeStabilizer({ windowMs: 1000, holdMs: 1200, ratio: 0.7 }));
+      zoneReadings = currentStep.zones.map(() => ({ displayState: 'none', count: 0, reason: null, liveConfirmed: false }));
+    } else {
+      zoneStabilizers = [];
+      zoneReadings = [];
+      answerHold = { sig: null, since: 0, lastSeen: 0 };
+      answerReading = { sig: '', value: null };
+      answerStatusText = 'すうじカードを おいてね';
+    }
+    hintsShown = 0;
+    placementResult = null;
+    lastAnswerJudged = null;
+    childInstructionEl.textContent = currentStep.instruction;
+    childHintEl.textContent = '';
+    childHintEl.classList.add('hidden');
+    childResultEl.textContent = '';
+    childResultEl.classList.add('hidden');
+    const isPlace = currentStep.kind === 'place';
+    // 'できた' only exists for placing blocks; an answer card is judged on its own.
+    childConfirmButton.classList.toggle('hidden', !isPlace);
+    childConfirmButton.disabled = true;
+    childNextButton.classList.add('hidden');
+    nextStepButton.disabled = true;
+    nextStepButton.textContent = stepIndex + 1 >= currentTask.steps.length ? '次のクエストへ' : '次のステップへ';
+    answerWrong = false;
+    answerCards = [];
+    taskInfoEl.textContent = `課題: ${currentTask.id} (v${currentTask.version} / ${currentTask.type})\nステップ: ${stepIndex + 1}/${currentTask.steps.length} (${currentStep.kind})`;
+    const questText = `クエスト ${taskIndex + 1}/${TASK_DEFINITIONS.length}`;
+    const stepText = currentTask.steps.length > 1 ? `　ステップ ${stepIndex + 1}/${currentTask.steps.length}` : '';
+    questProgressEl.textContent = questText + stepText;
+    childQuestProgressEl.textContent = questText + stepText;
+    hintButton.disabled = hintsShown >= (currentStep.hints || []).length;
+    CubeLogger.logEvent('step_shown', {
+      researchId: researchIdInput.value || null,
+      taskId: currentTask.id,
+      taskVersion: currentTask.version,
+      taskType: currentTask.type,
+      stepIndex,
+      stepKind: currentStep.kind,
+      instructionText: currentStep.instruction,
+      zoneTargets: isPlace ? currentStep.zones.map(z => z.target) : null,
+      expectedAnswer: isPlace ? null : currentStep.expected
     });
   }
 
@@ -188,16 +241,21 @@
 
   function renderFacilitatorPanel(state, deviceFaultReason) {
     stateOutputEl.textContent = describeState(state);
-    zoneStatusEl.textContent = currentTask.zones.map((zone, i) => {
-      const z = zoneReadings[i];
-      const label = z.displayState === 'confirmed' ? `${z.count}個`
-        : z.displayState === 'none' ? '0個'
-        : z.displayState === 'moving' ? '変化中'
-        : z.displayState === 'indeterminate' ? `判定不能(${z.reason || ''})`
-        : '-';
-      return `${zone.id}: ${label}`;
-    }).join('\n') + (deviceFaultReason ? `\n⚠️ ${deviceFaultReason}` : '');
-    const canConfirm = state === 'checkable' && !onBreak;
+    if (currentStep.kind === 'place') {
+      zoneStatusEl.textContent = currentStep.zones.map((zone, i) => {
+        const z = zoneReadings[i];
+        const label = z.displayState === 'confirmed' ? `${z.count}個`
+          : z.displayState === 'none' ? '0個'
+          : z.displayState === 'moving' ? '変化中'
+          : z.displayState === 'indeterminate' ? `判定不能(${z.reason || ''})`
+          : '-';
+        return `${zone.id}: ${label}`;
+      }).join('\n') + (deviceFaultReason ? `\n⚠️ ${deviceFaultReason}` : '');
+    } else {
+      zoneStatusEl.textContent = `こたえカード: ${answerReading.sig === '' ? '(なし)' : answerReading.sig === '?' ? '読取中' : answerReading.sig}` +
+        `\n正解: ${currentStep.expected}` + (deviceFaultReason ? `\n⚠️ ${deviceFaultReason}` : '');
+    }
+    const canConfirm = state === 'checkable' && currentStep.kind === 'place' && !onBreak;
     confirmButton.disabled = !canConfirm;
     // Only touches .disabled, never .hidden — which button is actually
     // SHOWN (配置を確認 vs つぎへ) is decided once, in confirmPlacement()/
@@ -213,6 +271,10 @@
     if (placementResult === 'met') {
       childStatusEl.textContent = '';
       return; // childResultEl already shows the correspondence text
+    }
+    if (currentStep.kind === 'answer') {
+      childStatusEl.textContent = state === 'fault' ? 'すこし まってね' : answerStatusText;
+      return;
     }
     switch (state) {
       case 'operating': childStatusEl.textContent = 'ブロックを おいてね'; break;
@@ -236,10 +298,42 @@
     researchCtx.fillText(text, x + padX, y + h / 2);
   }
 
-  function drawZones(width, height) {
+  // During an 'answer' step the blocks are already down: keep showing where
+  // they go (faintly, with what each area holds) and highlight the one new
+  // thing to do — the "こたえ" area for the digit card.
+  function drawAnswerStep(width, height) {
     researchCtx.lineWidth = Math.max(3, width / 260);
     const fontPx = Math.max(14, width / 54);
-    currentTask.zones.forEach((zone, i) => {
+    researchCtx.setLineDash([6, 8]);
+    researchCtx.strokeStyle = 'rgba(255,255,255,.45)';
+    contextZones.forEach(zone => {
+      const r = fracToRegion(zone.rect, width, height);
+      researchCtx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+      drawPill(`${zone.label || ''} ${zone.target}こ`.trim(), r.x0 + fontPx * 0.4, r.y0 + fontPx * 0.4, fontPx * 0.9, 'rgba(17,24,20,.6)', '#fff');
+    });
+    const zone = currentStep.zone;
+    const r = fracToRegion(zone.rect, width, height);
+    const met = placementResult === 'met';
+    researchCtx.strokeStyle = met ? '#00e278' : answerWrong ? '#ff6b6b' : '#ffb020';
+    researchCtx.setLineDash(met ? [] : [12, 8]);
+    researchCtx.lineWidth = Math.max(4, width / 220);
+    researchCtx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    researchCtx.setLineDash([]);
+    drawPill(`${zone.label || 'こたえ'} ここに すうじカード`, r.x0 + fontPx * 0.4, r.y0 + fontPx * 0.4, fontPx, 'rgba(17,24,20,.88)', '#fff');
+    // What the camera currently reads in the answer area (never the right answer).
+    const shown = answerReading.value !== null ? `カード ${answerReading.sig}` : 'カードを おいてね';
+    drawPill(shown, r.x0 + fontPx * 0.4, r.y1 - fontPx * 2.1, fontPx * 0.9,
+      met ? '#00c46a' : answerWrong ? '#ff6b6b' : 'rgba(255,255,255,.88)', met || answerWrong ? '#fff' : '#16281f');
+    researchCtx.lineWidth = Math.max(2, width / 400);
+    researchCtx.strokeStyle = '#00e278';
+    answerCards.forEach(({ card }) => researchCtx.strokeRect(card.x, card.y, card.w, card.h));
+  }
+
+  function drawZones(width, height) {
+    if (currentStep.kind === 'answer') { drawAnswerStep(width, height); return; }
+    researchCtx.lineWidth = Math.max(3, width / 260);
+    const fontPx = Math.max(14, width / 54);
+    currentStep.zones.forEach((zone, i) => {
       const r = fracToRegion(zone.rect, width, height);
       const z = zoneReadings[i];
       const color = z.displayState === 'confirmed' ? '#00e278'
@@ -258,6 +352,50 @@
     });
   }
 
+  // Judges the digit card(s) in the answer zone. Unlike block placement this
+  // is automatic (nobody presses 確認): once the reading has been stable for
+  // ~2s it's either right (step done) or wrong ("もういちど", never the answer).
+  function judgeAnswer(timestamp, results) {
+    answerCards = results;
+    const sig = cardSequenceOf(results);
+    answerReading = { sig, value: /^\d+$/.test(sig) ? Number(sig) : null };
+    if (answerReading.value !== null) {
+      if (answerHold.sig !== sig) answerHold = { sig, since: timestamp, lastSeen: timestamp };
+      else answerHold.lastSeen = timestamp;
+    } else if (answerHold.sig !== null && timestamp - answerHold.lastSeen > ANSWER_DROPOUT_MS) {
+      answerHold = { sig: null, since: 0, lastSeen: 0 };
+    }
+    if (placementResult === 'met') return;
+    const stableValue = answerHold.sig !== null && timestamp - answerHold.since >= ANSWER_STABLE_MS
+      ? Number(answerHold.sig) : null;
+    answerWrong = stableValue !== null && stableValue !== currentStep.expected;
+    if (stableValue !== null && stableValue !== lastAnswerJudged) {
+      lastAnswerJudged = stableValue;
+      CubeLogger.logEvent('answer_checked', {
+        researchId: researchIdInput.value || null,
+        taskId: currentTask.id,
+        stepIndex,
+        read: stableValue,
+        expected: currentStep.expected,
+        result: stableValue === currentStep.expected ? 'met' : 'unmet'
+      });
+    }
+    if (stableValue !== null && stableValue === currentStep.expected) {
+      placementResult = 'met';
+      answerWrong = false;
+      answerStatusText = '';
+      showStepDone(currentStep.resultText(stableValue, currentTask));
+    } else if (answerWrong) {
+      answerStatusText = 'もういちど かんがえてみよう';
+    } else if (sig === '') {
+      answerStatusText = 'すうじカードを おいてね';
+    } else if (sig === '?') {
+      answerStatusText = 'カードを よみとっています…';
+    } else {
+      answerStatusText = 'かくにん しています…';
+    }
+  }
+
   // --- Facilitator actions ---------------------------------------------
 
   // One generic success rule covers every task type: each zone's own
@@ -267,38 +405,61 @@
   // is the N-equal-zones case — same rule, no per-type branching here.
   // Only `resultText` varies by task, in task-definitions.js itself.
   function confirmPlacement() {
+    if (currentStep.kind !== 'place') return;
     const state = mergeState(false);
     if (state !== 'checkable' || onBreak) return;
     const counts = zoneReadings.map(z => (z.displayState === 'confirmed' ? z.count : 0));
-    const met = counts.length === currentTask.zones.length &&
-      currentTask.zones.every((zone, i) => counts[i] === zone.target);
+    const zones = currentStep.zones;
+    const met = counts.length === zones.length && zones.every((zone, i) => counts[i] === zone.target);
     placementResult = met ? 'met' : 'unmet';
     CubeLogger.logEvent('placement_checked', {
       researchId: researchIdInput.value || null,
       taskId: currentTask.id,
+      stepIndex,
       counts,
       result: placementResult
     });
     if (met) {
-      childResultEl.textContent = currentTask.resultText(counts, currentTask);
-      childResultEl.classList.remove('hidden');
-      childConfirmButton.classList.add('hidden');
-      childNextButton.classList.remove('hidden');
-      if (typeof playCorrectChime === 'function') { try { playCorrectChime(); } catch (e) {} }
+      showStepDone(currentStep.resultText(counts, currentTask));
     } else {
       childResultEl.classList.add('hidden');
     }
   }
 
+  // A step is finished: show its result sentence and offer the way forward
+  // (next step of this quest, or — after the last step — the next quest).
+  function showStepDone(text) {
+    const last = stepIndex + 1 >= currentTask.steps.length;
+    childResultEl.textContent = text;
+    childResultEl.classList.remove('hidden');
+    childConfirmButton.classList.add('hidden');
+    childNextButton.textContent = last ? 'つぎのクエストへ' : 'つぎへ';
+    childNextButton.classList.remove('hidden');
+    nextStepButton.textContent = last ? '次のクエストへ' : '次のステップへ';
+    nextStepButton.disabled = false;
+    if (typeof playCorrectChime === 'function') { try { playCorrectChime(); } catch (e) {} }
+  }
+
+  function advance() {
+    if (stepIndex + 1 < currentTask.steps.length) {
+      CubeLogger.logEvent('step_advanced', { researchId: researchIdInput.value || null, taskId: currentTask.id, fromStepIndex: stepIndex });
+      loadStep(stepIndex + 1);
+    } else {
+      goToNextTask();
+    }
+  }
+
   function showNextHint() {
-    if (hintsShown >= currentTask.hints.length) return;
-    childHintEl.textContent = currentTask.hints[hintsShown];
+    const hints = currentStep.hints || [];
+    if (hintsShown >= hints.length) return;
+    childHintEl.textContent = hints[hintsShown];
     childHintEl.classList.remove('hidden');
     hintsShown++;
-    hintButton.disabled = hintsShown >= currentTask.hints.length;
+    hintButton.disabled = hintsShown >= hints.length;
     CubeLogger.logEvent('hint_shown', {
       researchId: researchIdInput.value || null,
       taskId: currentTask.id,
+      stepIndex,
       hintIndex: hintsShown - 1,
       hintText: childHintEl.textContent
     });
@@ -335,7 +496,8 @@
   // Same two actions, available directly on the child-facing screen too —
   // see #researchSoloMode below for when these are actually shown.
   childConfirmButton.addEventListener('click', confirmPlacement);
-  childNextButton.addEventListener('click', goToNextTask);
+  childNextButton.addEventListener('click', advance);
+  nextStepButton.addEventListener('click', advance);
 
   function syncSoloModeVisibility() {
     childButtonsEl.classList.toggle('hidden', !soloModeInput.checked);
@@ -443,21 +605,39 @@
       const imageData = researchCtx.getImageData(0, 0, w, h);
       const opts = baseDetectionOptions();
       if (heatmapEnabled()) heatmap.update(imageData, w, h, opts);
-      lastReading = currentTask.zones.map((zone, i) => {
-        const region = fracToRegion(zone.rect, w, h);
-        const raw = detectBlueCubes(imageData, w, h, Object.assign({ region }, opts));
-        zoneReadings[i] = zoneStabilizers[i].tick(timestamp, raw);
-        return raw;
-      });
+      if (currentStep.kind === 'place') {
+        lastReading = currentStep.zones.map((zone, i) => {
+          const region = fracToRegion(zone.rect, w, h);
+          const raw = detectBlueCubes(imageData, w, h, Object.assign({ region }, opts));
+          zoneReadings[i] = zoneStabilizers[i].tick(timestamp, raw);
+          return raw;
+        });
+      } else {
+        // Digit cards: same detector/decoder as the ×/+/− tabs, but scanning
+        // only the "こたえ" zone and cropping glyphs from THIS canvas (it's
+        // still the clean camera frame here — overlays are drawn afterwards).
+        const rg = fracToRegion(currentStep.zone.rect, w, h);
+        const roi = { x: rg.x0, y: rg.y0, w: rg.x1 - rg.x0, h: rg.y1 - rg.y0 };
+        const results = recognizeAnswerCards(imageData, roi, Number(cardContrastInput.value), Number(controls.strength.value), researchCanvas);
+        judgeAnswer(timestamp, results);
+      }
     }
 
-    const freshState = mergeState(!!deviceFault);
-    // A placement result (met/unmet) only holds until something starts
-    // moving again — rearranging the blocks after an "unmet" (or after a
-    // "met" the facilitator hasn't advanced past yet) requires a fresh
-    // 配置を確認, never an implicit carry-over of the old result.
-    if (placementResult && freshState === 'operating') placementResult = null;
-    const state = placementResult || freshState;
+    let state;
+    if (currentStep.kind === 'place') {
+      const freshState = mergeState(!!deviceFault);
+      // A placement result (met/unmet) only holds until something starts
+      // moving again — rearranging the blocks after an "unmet" (or after a
+      // "met" the facilitator hasn't advanced past yet) requires a fresh
+      // 配置を確認, never an implicit carry-over of the old result.
+      if (placementResult && freshState === 'operating') placementResult = null;
+      state = placementResult || freshState;
+    } else {
+      state = deviceFault ? 'fault'
+        : placementResult === 'met' ? 'met'
+        : answerWrong ? 'unmet'
+        : 'operating';
+    }
     renderFacilitatorPanel(state, deviceFault);
     renderChildPanel(deviceFault ? 'fault' : state);
     if (heatmapEnabled()) heatmap.draw(researchCtx, w, h);
@@ -480,6 +660,16 @@
   // the virtual board's zone guides and "place the right answer" preset
   // can track whichever task the facilitator has actually navigated to,
   // instead of always assuming the first one.
-  window.getCurrentResearchTask = () => currentTask;
+  // Read-only view for simulator.js: the *current step* in the old
+  // single-step shape (zones to fill, plus the answer card if this is an
+  // answer step), so its "正解配置" preset keeps working step by step.
+  window.getCurrentResearchTask = () => currentTask && currentStep && ({
+    id: currentTask.id,
+    stepIndex,
+    stepKind: currentStep.kind,
+    instructionText: currentStep.instruction.replace(/\n/g, ' '),
+    zones: currentStep.kind === 'place' ? currentStep.zones : contextZones,
+    answer: currentStep.kind === 'answer' ? { value: currentStep.expected, rect: currentStep.zone.rect } : null
+  });
   window.getResearchTaskIndex = () => taskIndex;
 })();

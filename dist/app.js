@@ -1717,11 +1717,11 @@ canvas.addEventListener('click', e => {
 // genuinely does end up sideways, this should show up as low confidence
 // rather than a confident wrong digit, except for 6/9 specifically — see
 // the README caveat.)
-function decodeDigitCard(card) {
+function decodeDigitCard(card, source = canvas) {
   const side = cardCropCanvas.width;
   cardCropCtx.fillStyle = '#000';
   cardCropCtx.fillRect(0, 0, side, side);
-  cardCropCtx.drawImage(canvas, card.x, card.y, card.w, card.h, 2, 2, side - 4, side - 4);
+  cardCropCtx.drawImage(source, card.x, card.y, card.w, card.h, 2, 2, side - 4, side - 4);
   const data = cardCropCtx.getImageData(0, 0, side, side).data;
   const hist = new Uint32Array(256);
   let total = 0;
@@ -1737,13 +1737,13 @@ function decodeDigitCard(card) {
   return window.CardDigitModel.predictCardPixels(pixels)[0];
 }
 
-function recognizeAnswerCards(frame, roi, offset, strength) {
+function recognizeAnswerCards(frame, roi, offset, strength, source = canvas) {
   // The 10 digit SVGs load asynchronously; until CardDigitModel finishes
   // building templates from them, skip digit recognition entirely rather
   // than match against an empty/partial template set.
   if (!window.CardDigitModel || !window.CardDigitModel.isReady) return [];
   const cards = detectAnswerCards(frame, roi, offset, strength);
-  return cards.map(card => ({ card, top: decodeDigitCard(card) })).filter(r => r.top);
+  return cards.map(card => ({ card, top: decodeDigitCard(card, source) })).filter(r => r.top);
 }
 
 const CARD_CONFIDENCE_THRESHOLD = 0.35; // per-card minimum to count toward a sequence
